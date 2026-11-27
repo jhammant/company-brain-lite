@@ -2,6 +2,12 @@
 
 Get started with your own company brain.
 
+**The quickest start:** paste this into Claude Code and it does the rest (clone, setup, your own data, connect):
+
+```text
+Set up my company brain from github.com/jhammant/company-brain-lite (follow START.md)
+```
+
 A small company "brain" (people, companies, meetings, commitments, notes) that you can run on your laptop in
 about ten minutes, with [Orbital](https://orbitalhq.com) in the middle. Claude, and every little app you make
 in Claude, asks the same Orbital. So they all agree on who a person is, which company they work for, and what
