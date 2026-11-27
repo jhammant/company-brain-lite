@@ -62,13 +62,15 @@ services:
     image: python:3.12-slim
     command: ["python", "/app/feeds.py"]
     environment:
+      BRAIN_DATA_DIR: /brain-data
       DEMO_TZ: ${DEMO_TZ:-Europe/London}
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUNBUFFERED: "1"
     volumes:
       - ./feeds:/app:ro
+      - ${BRAIN_DATA:-./feeds/data}:/brain-data:ro
     read_only: true
-    user: "65534:65534"
+    user: "${FEEDS_USER:-65534:65534}"
     # Not published: only Orbital calls the feeds. `docker compose logs -f feeds` shows each call.
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8790/health', timeout=3)"]

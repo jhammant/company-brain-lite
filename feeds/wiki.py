@@ -19,7 +19,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-WIKI_DIR = Path(os.environ.get("WIKI_DIR", Path(__file__).resolve().parent / "data" / "wiki"))
+DATA_DIR = Path(os.environ.get("BRAIN_DATA_DIR") or Path(__file__).resolve().parent / "data")
+WIKI_DIR = Path(os.environ.get("WIKI_DIR") or DATA_DIR / "wiki")
 KINDS = ("person", "company", "theme")
 SEARCH_LIMIT = 8
 RECHECK_SECONDS = 1.0     # how often a request looks at the folder for changed pages

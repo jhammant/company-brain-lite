@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "company-brain": {
+      "type": "http",
+      "url": "http://localhost:${MCP_PORT:-9024}/mcp"
+    }
+  }
+}

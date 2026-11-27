@@ -47,6 +47,9 @@ With Orbital in the middle:
 | `mcp/` | A small MCP server (standard library only) that lets Claude read the model and run TaxiQL on Orbital. |
 | `apps/` | Two single-file HTML apps for Claude: **Today** and **Who is this?** |
 | `scripts/smoke.py` | Asks one joined question through MCP and prints the answer. |
+| `scripts/import_*.py` | Turn your own exports (CRM CSV, calendar .ics, Markdown notes) into the brain's data in `data/mine/`. |
+| `.claude/` | The `setup-company-brain` skill: Claude interviews you and sets up your own brain. |
+| `CONNECT-CLAUDE.md` | Connecting Claude Code, Claude Desktop, claude.ai and Claude apps. |
 | `queries/` | Example TaxiQL queries. |
 | `docker-compose.yml` | Orbital, its Postgres, the feeds and the MCP server. |
 
@@ -108,19 +111,35 @@ addresses to `X-Forwarded-For`. The default is zero. With one trusted proxy, the
 scheme and host to check the browser origin. Analytics is off by default. To enable it, set `ANALYTICS_SCRIPT` to
 the script URL and `ANALYTICS_HOSTS` to the script and collection origins, separated by spaces or commas.
 
-## Connect Claude
+## Set it up with your own data, with Claude
 
-The MCP server is at `http://localhost:9024/mcp`. In Claude Code:
+Open this folder in Claude Code and say **"set up my company brain"**:
 
 ```bash
-claude mcp add --transport http company-brain http://localhost:9024/mcp
+cd company-brain-lite
+claude
+```
+
+Claude asks who the brain is for, which sources you want (calendar, contacts and companies, notes, a wiki),
+where they live and where it should run. It tells you how to export each one, turns the exports into your
+brain's data in `data/mine/` (git-ignored, never leaves your machine), starts Orbital on it, shows you the
+answer for your week and connects itself. The importers it runs are in `scripts/` if you would rather do it by
+hand: `import_crm_csv.py` (HubSpot, Salesforce, Pipedrive, Attio or a spreadsheet), `import_ics.py` (any
+calendar's .ics export) and `import_notes.py` (a folder of Markdown notes, such as Obsidian).
+
+## Connect Claude
+
+The repo ships a `.mcp.json`, so starting `claude` in this folder offers to connect the brain: approve it once.
+To use it from any project:
+
+```bash
+claude mcp add --transport http --scope user company-brain http://localhost:9024/mcp
 ```
 
 Then ask: "Using company-brain, what do I owe the people I'm meeting this week?" Claude reads the model, writes
-the TaxiQL and runs it.
-
-[GUIDE.md](GUIDE.md) covers Claude Desktop, a remote connector for claude.ai (through a tunnel, with the
-warnings that go with it), installing the two apps, and adding your own source.
+the TaxiQL and runs it. [CONNECT-CLAUDE.md](CONNECT-CLAUDE.md) covers Claude Code, Claude Desktop, claude.ai
+and the mobile apps (through a tunnel, with the warnings that go with it), Claude apps, and what to do when it
+does not connect.
 
 ## A fourth source: the wiki
 

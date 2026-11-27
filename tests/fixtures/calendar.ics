@@ -1,0 +1,46 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Fernwood//Fixture//EN
+BEGIN:VEVENT
+UID:standup@aldermere.example
+DTSTART;TZID=America/New_York:20260302T090000
+DTEND;TZID=America/New_York:20260302T093000
+RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=5
+EXDATE;TZID=America/New_York:20260304T090000
+SUMMARY:Weekly design
+  review
+LOCATION:East room
+DESCRIPTION:Plan\, then review
+ORGANIZER;CN="Iris: design":mailto:IRIS@aldermere.example
+ATTENDEE:MAILTO:ME@fernwood.example
+ATTENDEE:mailto:moss@aldermere.example
+BEGIN:VALARM
+DESCRIPTION:Alarm only
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:one@aldermere.example
+DTSTART:20260305T161500Z
+DURATION:PT45M
+SUMMARY:UTC call
+ORGANIZER:mailto:me@fernwood.example
+ATTENDEE:mailto:iris@aldermere.example
+END:VEVENT
+BEGIN:VEVENT
+UID:day@aldermere.example
+DTSTART;VALUE=DATE:20260307
+SUMMARY:Day away
+END:VEVENT
+BEGIN:VEVENT
+UID:cancelled@aldermere.example
+DTSTART:20260305T150000Z
+STATUS:CANCELLED
+ATTENDEE:mailto:iris@aldermere.example
+END:VEVENT
+BEGIN:VEVENT
+UID:monthly@aldermere.example
+DTSTART:20260305T150000Z
+RRULE:FREQ=MONTHLY
+ATTENDEE:mailto:iris@aldermere.example
+END:VEVENT
+END:VCALENDAR

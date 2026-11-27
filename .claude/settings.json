@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__company-brain__company_brain_model",
+      "mcp__company-brain__company_brain_query"
+    ]
+  }
+}

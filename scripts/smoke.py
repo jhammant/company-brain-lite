@@ -2,6 +2,7 @@
 """Smoke test: ask the company brain one joined question through MCP and print the answer.
 
     python3 scripts/smoke.py                       # through the MCP bridge on 127.0.0.1:9024
+    python3 scripts/smoke.py --mine                # an empty week or partial CRM match is a valid answer
     python3 scripts/smoke.py --orbital-mcp         # also try Orbital's own MCP tool (needs Orbital's copilot)
 
 The question needs all three sources: the calendar (who I'm meeting in the next seven days), the CRM (who they
@@ -89,20 +90,22 @@ def wait_for_answer(mcp):
 def print_answer(rows):
     people = {}
     for row in rows:
-        p = people.setdefault(row["email"], {"name": row.get("name"), "company": row.get("company"),
-                                             "meetings": [], "owe": {}})
+        name = row.get("name") or row["email"]
+        label = f"{name} ({row['company']})" if row.get("company") else name
+        p = people.setdefault(row["email"], {"label": label, "meetings": [], "owe": {}})
         p["meetings"].append(f"{row['start'][:10]} {row['start'][11:16]} {row['meeting']}")
         for k in row.get("iOwe") or []:
             p["owe"][k["id"]] = k
     owed = {e: p for e, p in people.items() if p["owe"]}
     print(f"{len(rows)} attendee rows, {len(people)} people; I owe something to {len(owed)} of them.\n")
     for p in sorted(owed.values(), key=lambda p: min(k["due"] for k in p["owe"].values())):
-        print(f"{p['name']} ({p['company']})")
+        print(p["label"])
         print(f"  meeting: {p['meetings'][0]}" + (f" (+{len(p['meetings']) - 1} more)" if len(p["meetings"]) > 1 else ""))
         for k in sorted(p["owe"].values(), key=lambda k: k["due"]):
             flag = "  OVERDUE" if k["overdue"] else ""
-            print(f"  - {k['text']}, due {k['due']}{flag}")
-    clear = sorted(f"{p['name']} ({p['company']})" for p in people.values() if not p["owe"])
+            due = f", due {k['due']}" if k["due"] else ""
+            print(f"  - {k['text']}{due}{flag}")
+    clear = sorted(p["label"] for p in people.values() if not p["owe"])
     if clear:
         print(f"\nNothing owed to: {', '.join(clear)}")
     sources = {"calendar": all(r.get("meeting") for r in rows), "crm": all(r.get("company") for r in rows),
@@ -141,10 +144,18 @@ def main():
     print(f"server {info['serverInfo']['name']} {info['serverInfo']['version']}, tools: {', '.join(tools)}")
     print("TaxiQL sent through company_brain_query:\n" + "\n".join("  " + line for line in TAXIQL.splitlines()) + "\n")
     rows = wait_for_answer(mcp)
+    if not isinstance(rows, list):
+        sys.exit("FAILED: expected a list of attendee rows")
+    if not rows and "--mine" in sys.argv[1:]:
+        print("OK: Orbital answered. There are no attendees in the next seven days.")
+        return
     joined, sources = print_answer(rows)
     print(f"\nsources used: {', '.join(k for k, v in sources.items() if v)}")
     if "--orbital-mcp" in sys.argv[1:]:
         try_orbital_mcp()
+    if not joined and "--mine" in sys.argv[1:]:
+        print("\nOK: Orbital answered the question on your imported data.")
+        return
     if not joined:
         sys.exit("FAILED: the answer did not join all three sources")
     print("\nOK: one answer joined the calendar, the CRM and the notes.")

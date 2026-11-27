@@ -16,14 +16,15 @@ import sys
 import threading
 import time
 from collections import deque
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import wiki  # the fourth source: pages an LLM writes (feeds/wiki.py)
 
-DATA_DIR = Path(os.environ.get("FEEDS_DATA", Path(__file__).resolve().parent / "data"))
+DATA_DIR = Path(os.environ.get("BRAIN_DATA_DIR") or os.environ.get("FEEDS_DATA") or
+                Path(__file__).resolve().parent / "data")
 PORT = int(os.environ.get("FEEDS_PORT", "8790"))
 HOST = os.environ.get("FEEDS_HOST", "0.0.0.0")
 
@@ -86,14 +87,18 @@ class Brain:
         self.notes = [self._note(n) for n in notes["notes"]]
 
     # -- resolving offsets ------------------------------------------------------------------------------------
-    def _day(self, offset):
-        return self.today + timedelta(days=int(offset))
+    def _day(self, value):
+        if isinstance(value, int) or value.lstrip("+-").isdigit():
+            return self.today + timedelta(days=int(value))
+        return date.fromisoformat(value)
 
     def _meeting(self, m):
-        day = self._day(m["day"])
+        day = self._day(m["date"] if "date" in m else m["day"])
         hh, mm = (int(x) for x in m["time"].split(":"))
         start = datetime(day.year, day.month, day.day, hh, mm, tzinfo=self.tz)
-        end = start + timedelta(minutes=int(m["minutes"]))
+        duration = timedelta(minutes=int(m["minutes"]))
+        end = ((start.astimezone(timezone.utc) + duration).astimezone(self.tz)
+               if "date" in m else start + duration)
         attendees = [a.lower() for a in m["attendees"] if a.lower() != self.owner]
         return {
             "meeting_id": m["meeting_id"],
@@ -103,34 +108,35 @@ class Brain:
             "location": m["location"],
             "agenda": m.get("agenda", ""),
             "attendee_count": len(attendees),
-            "_day": int(m["day"]),
+            "_day": (day - self.today).days,
             "_organiser": m["organiser"].lower(),
             "_attendees": attendees,
         }
 
     def _commitment(self, c):
-        due = self._day(c["due"])
+        due = self._day(c["due"]) if c["due"] != "" else None
         return {
             "commitment_id": c["commitment_id"],
             "text": c["text"],
-            "direction": c["direction"],
+            "direction": "owed_to_me" if c["direction"] == "they_owe" else c["direction"],
             "counterparty": c["counterparty"].lower(),
-            "due": due.isoformat(),
-            "overdue": c["status"] == "open" and due < self.today,
+            "due": due.isoformat() if due else "",
+            "overdue": c["status"] == "open" and due is not None and due < self.today,
             "status": c["status"],
             "meeting_id": c["meeting_id"],
-            "_due_offset": int(c["due"]),
+            "_due_offset": (due - self.today).days if due else None,
         }
 
     def _note(self, n):
+        day = self._day(n["date"] if "date" in n else n["day"])
         return {
             "note_id": n["note_id"],
             "about": n["about"].lower(),
-            "date": self._day(n["day"]).isoformat(),
+            "date": day.isoformat(),
             "title": n["title"],
             "text": n["text"],
             "meeting_id": n["meeting_id"],
-            "_day": int(n["day"]),
+            "_day": (day - self.today).days,
         }
 
     # -- CRM --------------------------------------------------------------------------------------------------
@@ -208,7 +214,7 @@ class Brain:
         keep = {
             "open": lambda c: c["status"] == "open",
             "overdue": lambda c: c["overdue"],
-            "next-7-days": lambda c: c["status"] == "open" and c["_due_offset"] <= 6,
+            "next-7-days": lambda c: c["status"] == "open" and c["_due_offset"] is not None and c["_due_offset"] <= 6,
             "done": lambda c: c["status"] == "done",
             "all": lambda c: True,
         }[window]

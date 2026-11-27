@@ -43,90 +43,37 @@ Look around:
 - Run `docker compose logs -f feeds` in another terminal, run a query, and watch Orbital call the calendar,
   then the CRM, then the notes.
 
+## Bring your own data
+
+Open this repo in Claude Code and say "set up my company brain". The setup skill
+runs these local importers for you. To run them yourself, put your files in
+`exports/`. Review the suggested CSV columns in `exports/map.json` before importing.
+
+```bash
+python3 scripts/import_crm_csv.py --suggest exports/people.csv exports/companies.csv > exports/map.json
+python3 scripts/import_crm_csv.py --map exports/map.json --people exports/people.csv --companies exports/companies.csv --out data/mine
+python3 scripts/import_ics.py exports/calendar.ics --me me@fernwood.example --out data/mine
+python3 scripts/import_notes.py exports/notes --me me@fernwood.example --out data/mine
+```
+
+The calendar covers 30 days either side of today. Use `--from` and `--to` to
+change the window. If you change the stack's `DEMO_TZ`, export that same value
+in your shell before importing. The default is `Europe/London`.
+
+Run `make check-data DIR=data/mine`, then `make mine`. Git ignores both folders.
+If you started the browser demo, stop it with `make demo-site-down` first.
+Use `make down` to stop the local stack.
+
 ## 2. Connect Claude
 
-The MCP server gives Claude two tools:
-
-- `company_brain_model` returns the Taxi model and example queries.
-- `company_brain_query` runs one TaxiQL query on Orbital and returns the rows as JSON.
-
-Claude reads the model once, writes the TaxiQL for your question and runs it. The tools are read-only: the
-model has no write operations.
-
-### Claude Code
+[CONNECT-CLAUDE.md](CONNECT-CLAUDE.md) has the full steps for Claude Code, Claude Desktop, claude.ai and the
+Claude apps, how to check it worked, and what to do when it does not. The short version for Claude Code: start
+`claude` in this folder and approve the project's `company-brain` server when asked (the repo ships a
+`.mcp.json`), or add it everywhere with
 
 ```bash
-claude mcp add --transport http company-brain http://localhost:9024/mcp
+claude mcp add --transport http --scope user company-brain http://localhost:9024/mcp
 ```
-
-Start Claude Code and ask "Using company-brain, who is Daniel Cho and what do I owe him?"
-
-### Claude Desktop (local)
-
-Claude Desktop starts local MCP servers itself, over stdio. The same script runs in stdio mode on your
-machine and talks to Orbital on port 9022. Add this to `claude_desktop_config.json` (Settings → Developer →
-Edit Config; on a Mac it is `~/Library/Application Support/Claude/claude_desktop_config.json`), with the real
-path to this folder:
-
-```json
-{
-  "mcpServers": {
-    "company-brain": {
-      "command": "python3",
-      "args": ["/path/to/company-brain-lite/mcp/taxiql_mcp.py", "--stdio"],
-      "env": { "ORBITAL_URL": "http://localhost:9022" }
-    }
-  }
-}
-```
-
-Restart Claude Desktop. The company-brain tools appear under the tools menu in a new chat.
-
-Not tested by me: I checked the stdio mode from a terminal, not inside Claude Desktop.
-
-### Remote connector (claude.ai)
-
-A custom connector on claude.ai is called from Anthropic's servers, so it needs a public HTTPS address. A
-tunnel such as [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
-gives you one without opening a port.
-
-**Read this first.** A tunnel puts your brain on the internet. Anyone who has the URL can query everything the
-model exposes. With the demo data that does not matter. With real data it does. Never tunnel Orbital itself
-(port 9022): it has sign-in turned off and would let anyone run any query. Tunnel only the MCP server, and
-give it a path token:
-
-```bash
-# 1. a long random token, so the URL cannot be guessed
-echo "MCP_PATH_TOKEN=$(openssl rand -hex 24)" >> .env
-docker compose up -d mcp            # the endpoint is now /<token>/mcp; plain /mcp answers 404
-
-# 2. a quick tunnel (a temporary *.trycloudflare.com address)
-cloudflared tunnel --url http://localhost:9024
-```
-
-Your connector URL is `https://<the-tunnel-address>/<token>/mcp`. On claude.ai go to Settings → Connectors →
-Add custom connector, give it a name ("company-brain") and that URL.
-
-A path token is a shared secret in a URL. It keeps strangers from finding the endpoint; it is not access
-control. Anyone you give the URL to, and any log that records it, can read the brain. For anything beyond a demo,
-put the tunnel behind real authentication (for example Cloudflare Access in front of a named tunnel, or an
-OAuth-protected MCP gateway), and turn Orbital's sign-in on.
-
-If a client sends a browser `Origin` header that the server does not expect, it answers 403. Add the origin
-to `MCP_ALLOWED_ORIGINS` in `.env` (comma separated) if that happens.
-
-Not tested by me: the tunnel and the claude.ai connector. The steps follow cloudflared's and Claude's
-published instructions.
-
-### Orbital's own MCP endpoint (if you run Orbital's copilot)
-
-Orbital serves its own MCP endpoint at `http://localhost:9022/api/default/default/mcp`, with one tool,
-`execute_request(question, execute)`. It turns plain English into TaxiQL with Orbital's copilot, a separate
-service this demo does not include, so here it cannot answer (`python3 scripts/smoke.py --orbital-mcp` shows
-what it says). If you have the copilot, set `--vyne.toggles.copilotEnabled=true` and
-`--vyne.copilot.endpoint-url=...` in the `OPTIONS` of the `orbital` service, and add the endpoint the same way
-as above. After each change to the Taxi, the copilot needs one warm-up conversation before MCP questions see
-the new model.
 
 ## 3. Try the apps, then install them
 
