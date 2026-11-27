@@ -1,6 +1,7 @@
 # company-brain-lite
 
-Get started with your own company brain.
+Get started with your own company brain. This is a lite version of the brain I run my own work on, open sourced to
+help you get started building yours.
 
 **The quickest start:** paste this into Claude Code and it does the rest (clone, setup, your own data, connect):
 
