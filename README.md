@@ -1,5 +1,7 @@
 # company-brain-lite
 
+Get started with your own company brain.
+
 A small company "brain" (people, companies, meetings, commitments, notes) that you can run on your laptop in
 about ten minutes, with [Orbital](https://orbitalhq.com) in the middle. Claude, and every little app you make
 in Claude, asks the same Orbital. So they all agree on who a person is, which company they work for, and what
@@ -7,6 +9,19 @@ you promised them.
 
 It is a cut-down, open version of the brain I run my own work on. The data here is made up: a company called
 Fernwood Analytics, 15 people, 8 companies, 20 meetings, 25 commitments and 12 notes.
+
+## What it does
+
+| | |
+| --- | --- |
+| ![The Today app: today's meetings, each attendee's company and what you owe them](demo/site/screenshots/today.png) | ![The Who is this? app showing one person, their meetings, promises and notes](demo/site/screenshots/who-is-this.png) |
+| **Prep for today.** Who you are meeting, where they work and what you owe each of them, overdue first. | **Who is this?** One person: their company, the last and next meeting, promises both ways and your notes. |
+| ![A question, its TaxiQL and every call Orbital made to the sources](demo/site/screenshots/how-orbital-answered.png) | ![Orbital's map of the four sources and the shared types they take](demo/site/screenshots/orbital-mesh.png) |
+| **Every answer shows its working.** The query, and each call Orbital made to the calendar, the CRM and the notes. | **Sources that never meet.** Orbital joins them on shared types such as an email address or a company. |
+
+It also tracks promises both ways (what is overdue, linked to the meeting it came from), lists every account with
+its stage, owner and people, and keeps a wiki written from your records that cites its sources. Ask it in plain
+English from Claude Code, Claude Desktop or claude.ai: Claude writes the query and Orbital does the joins.
 
 ## Why one Orbital behind many small apps
 
@@ -78,6 +93,9 @@ Port 9022 or 9024 already in use? `make demo ORBITAL_PORT=9122 MCP_PORT=9124`.
 Run `make demo-site` and open the local URL it prints. Choose one of eight questions to see its TaxiQL,
 the joined answer and the calls Orbital made to each source. You can edit the query or try the Today and
 Who is this? apps in the same browser. All the data is made up. Visitors only need a browser.
+
+With the demo running, use `scripts/export_static.py --out DIR` to export a dated, static copy of the answers,
+source calls and apps. Both the export and `scripts/check_static.py DIR` need Playwright and Chromium.
 
 The demo runs one query at a time and shows up to 500 feed calls from that time window. Use a single demo
 server with its own stack so queries from other MCP clients do not appear in a visitor's trace.

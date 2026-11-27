@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Company brain | Fernwood Analytics</title>
+<title>Get started with your own company brain</title>
 <style>
 :root {
   --paper: #f4f7fa; --surface: #fff; --ink: #192e43; --quiet: #475e70;
@@ -56,6 +56,18 @@ h3 { font-size: 1.18rem; letter-spacing: -.02em; line-height: 1.35; }
 .diagram .hub { fill: var(--wash); stroke: var(--blue); stroke-width: 2; }
 .diagram .destination { fill: var(--trace); stroke: var(--edge); }
 #ask { border-top: 1px solid var(--line); padding-top: 1.6rem; }
+#does { border-top: 1px solid var(--line); padding: 1.6rem 0 2.4rem; }
+.features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 2.4vw, 1.8rem); }
+.feature { margin: 0; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); overflow: hidden; }
+.feature a { display: block; background: var(--paper); border-bottom: 1px solid var(--line); }
+.feature img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top center; }
+.feature figcaption { padding: .9rem 1.1rem 1.1rem; }
+.feature figcaption p { color: var(--quiet); margin-top: .3rem; }
+.also { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem 1.8rem; list-style: none;
+  padding: 0; margin: 1.6rem 0 0; }
+.also li { padding-left: .9rem; border-left: 3px solid var(--edge); }
+.also strong { display: block; }
+.also span { color: var(--quiet); font-size: .92rem; }
 .section-head { flex-wrap: wrap; align-items: baseline; margin-bottom: 1.35rem; }
 .section-head p, .note, footer { color: var(--quiet); }
 .workspace { display: grid; grid-template-columns: minmax(15rem, 1fr) minmax(0, 2.2fr); gap: clamp(1rem, 3vw, 2.6rem); }
@@ -108,9 +120,13 @@ dd, dt, td, th { overflow-wrap: anywhere; white-space: pre-wrap; }
 .app-card span { display: block; color: var(--quiet); font-size: .9rem; }
 .extras section { min-width: 0; }
 .extras pre { background: var(--surface); border: 1px solid var(--line); line-height: 1.7; }
+#setup ol { padding-left: 1.5rem; }
+#setup li { margin: .75rem 0; }
+[data-recorded-at] .live-only, html:not([data-recorded-at]) .recorded-only { display: none; }
 footer { border-top: 1px solid var(--line); font-size: .88rem; }
 @media (max-width: 720px) {
   .hero, .workspace, .extras { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .features, .also { grid-template-columns: minmax(0, 1fr); }
   .diagram { max-width: 31rem; }
   #questions { max-height: 15rem; overflow-y: auto; }
   .trace-row { flex-wrap: wrap; gap: .1rem .5rem; }
@@ -127,14 +143,15 @@ footer { border-top: 1px solid var(--line); font-size: .88rem; }
 <body>
 <nav aria-label="On this page">
   <span class="brand"><b aria-hidden="true">⑂</b>Fernwood Analytics</span>
-  <span class="nav-links"><a href="#apps">The apps</a><a href="#setup">Run it yourself</a></span>
+  <span class="nav-links"><a href="#apps">The apps</a><a href="#setup">Make it yours</a></span>
 </nav>
 <main>
   <header class="hero">
     <div>
-      <h1>Inside the<br>company brain</h1>
-      <p>Ask about a meeting, a person or a promise. See how Orbital joins the calendar, CRM, notes and wiki to answer. Every app uses the same model. All the data is made up.</p>
-      <span id="status" class="status" role="status">Checking Orbital</span>
+      <h1>Get started with your own company brain</h1>
+      <p>Orbital sits in the middle of this small company brain. Claude and every small app you make ask it about people, companies, meetings, promises and notes, so their answers agree. The data here is made up.</p>
+      <p><a href="https://github.com/jhammant/company-brain-lite">View on GitHub</a></p>
+      <span id="status" class="status" role="status"><span class="live-only">Checking Orbital</span><span class="recorded-only">Loading recording</span></span>
     </div>
     <svg class="diagram" viewBox="0 0 470 190" role="img" aria-labelledby="diagram-title">
       <title id="diagram-title">Calendar, CRM, notes and wiki flow into Orbital. Claude and the apps use its joined answers.</title>
@@ -159,8 +176,42 @@ footer { border-top: 1px solid var(--line); font-size: .88rem; }
     </svg>
   </header>
 
+  <section id="does" aria-labelledby="does-title">
+    <div class="section-head"><h2 id="does-title">What it does</h2><p>One Orbital behind Claude and every small app, so they all give the same answer.</p></div>
+    <div class="features">
+      <figure class="feature">
+        <a href="screenshots/today.png"><img src="screenshots/today.png" width="2480" height="2036" loading="lazy"
+          alt="The Today app: three meetings, each attendee with their company and what you owe them, overdue items marked."></a>
+        <figcaption><h3>Prep for today</h3><p>Who you are meeting, where they work and what you owe each of them, overdue first.</p></figcaption>
+      </figure>
+      <figure class="feature">
+        <a href="screenshots/who-is-this.png"><img src="screenshots/who-is-this.png" width="2480" height="1280" loading="lazy"
+          alt="The Who is this? app showing Priya Natarajan: her company, last and next meeting, promises both ways and a note."></a>
+        <figcaption><h3>Who is this?</h3><p>One person: their company, the last and next meeting, promises both ways and your notes.</p></figcaption>
+      </figure>
+      <figure class="feature">
+        <a href="screenshots/how-orbital-answered.png"><img src="screenshots/how-orbital-answered.png" width="2880" height="1882" loading="lazy"
+          alt="A question, its TaxiQL, and the list of calls Orbital made to the calendar and the CRM to answer it."></a>
+        <figcaption><h3>Every answer shows its working</h3><p>The query, and each call Orbital made to the calendar, the CRM and the notes to answer it.</p></figcaption>
+      </figure>
+      <figure class="feature">
+        <a href="screenshots/orbital-mesh.png"><img src="screenshots/orbital-mesh.png" width="1412" height="1616" loading="lazy"
+          alt="Orbital's map of the four sources: CalendarApi, NotesApi, CrmApi and WikiApi, each operation taking a shared type such as EmailAddress."></a>
+        <figcaption><h3>Sources that never meet</h3><p>Calendar, CRM, notes and wiki stay separate. Orbital joins them on shared types such as an email address or a company.</p></figcaption>
+      </figure>
+    </div>
+    <ul class="also">
+      <li><strong>Promises, both ways</strong><span>Everything overdue, what you owe and what you are owed, each linked to the meeting it came from.</span></li>
+      <li><strong>Accounts</strong><span>Every company with its stage, owner and the people you know there.</span></li>
+      <li><strong>A wiki that cites its sources</strong><span>Pages written from your records. Follow a hit to the person's meetings and promises.</span></li>
+      <li><strong>Ask Claude in plain English</strong><span>In Claude Code, Claude Desktop or claude.ai. Claude writes the query and Orbital does the joins.</span></li>
+      <li><strong>Small apps that agree</strong><span>Today, Who is this? and any app you make ask the same Orbital, so a fix lands everywhere at once.</span></li>
+      <li><strong>Add a source once</strong><span>Describe it in Taxi with the shared types and every app and Claude can use it. No app changes.</span></li>
+    </ul>
+  </section>
+
   <section id="ask" aria-labelledby="ask-title">
-    <div class="section-head"><h2 id="ask-title">Ask the brain</h2><p>Choose a question to run its TaxiQL.</p></div>
+    <div class="section-head"><h2 id="ask-title">Ask the brain</h2><p>Choose a question to see its TaxiQL and answer.</p></div>
     <div class="workspace">
       <ul id="questions" aria-label="Questions"></ul>
       <div id="work">
@@ -168,15 +219,17 @@ footer { border-top: 1px solid var(--line); font-size: .88rem; }
           <h3 id="title">Choose a question</h3>
           <div class="tools">
             <label for="query">TaxiQL</label>
-            <button id="edit" aria-pressed="false" disabled>Edit</button><button id="reset" disabled>Reset</button>
-            <button class="primary" id="run" disabled>Run</button>
+            <button class="live-only" id="edit" aria-pressed="false" disabled>Edit</button><button class="live-only" id="reset" disabled>Reset</button>
+            <button class="primary live-only" id="run" disabled>Run</button>
+            <button class="primary recorded-only" id="copy" disabled>Copy</button>
+            <a class="recorded-only" href="#setup">Run it yourself</a>
           </div>
           <textarea id="query" rows="7" spellcheck="false" readonly></textarea>
           <p id="message" role="status"></p>
         </div>
         <section class="trace" aria-labelledby="trace-heading">
           <h3 id="trace-heading">How Orbital answered</h3>
-          <p id="summary">Run a question to see the source calls.</p>
+          <p id="summary">Choose a question to see the source calls.</p>
           <p class="note">Orbital follows shared types, such as a person’s email address, from one source to the next. No app wrote join code.</p>
           <div id="calls" role="region" aria-label="Source calls in query order" tabindex="0"></div>
         </section>
@@ -189,17 +242,22 @@ footer { border-top: 1px solid var(--line); font-size: .88rem; }
   </section>
   <div class="extras">
     <section id="apps"><h2>The apps</h2>
-      <a class="app-card" href="/today"><strong>Today</strong><span>See today’s meetings, who is coming and what you owe them.</span></a>
-      <a class="app-card" href="/who"><strong>Who is this?</strong><span>Look up a person, their company, meetings and open promises.</span></a>
+      <a class="app-card" href="apps/today.html?direct=/api"><strong>Today</strong><span>See today’s meetings, who is coming and what you owe them.</span></a>
+      <a class="app-card" href="apps/who-is-this.html?direct=/api&amp;q=priya"><strong>Who is this?</strong><span>Look up a person, their company, meetings and open promises.</span></a>
     </section>
-    <section id="setup"><h2>Run it yourself</h2>
-      <pre><code>git clone https://github.com/jhammant/company-brain-lite
-cd company-brain-lite</code></pre>
-      <p>Choose how to run the brain.</p>
-      <pre><code>make demo-site  # Open this page at the local URL it prints.
+    <section id="setup"><h2>Make it yours</h2>
+      <ol>
+        <li><strong>Run the brain.</strong> You need Docker and about ten minutes.
+          <pre><code>git clone https://github.com/jhammant/company-brain-lite
+cd company-brain-lite
 make demo       # Start the brain for Claude.</code></pre>
-      <p>Connect Claude Code to your local brain.</p>
-      <pre><code>claude mcp add --transport http company-brain http://localhost:9024/mcp</code></pre>
+          You can also run this page locally.
+          <pre><code>make demo-site  # Open the local URL it prints.</code></pre></li>
+        <li><strong>Connect Claude.</strong> Add your local brain to Claude Code.
+          <pre><code>claude mcp add --transport http company-brain http://localhost:9024/mcp</code></pre></li>
+        <li><strong>Bring your own data.</strong> <a href="https://github.com/jhammant/company-brain-lite/blob/main/GUIDE.md">Point the Taxi model at your own sources</a>.</li>
+        <li><strong>Make a small app.</strong> Start with <a href="https://github.com/jhammant/company-brain-lite/tree/main/apps">one of the two example apps</a>.</li>
+      </ol>
     </section>
   </div>
 </main>
@@ -207,6 +265,7 @@ make demo       # Start the brain for Claude.</code></pre>
 <script>
 "use strict";
 const byId = id => document.getElementById(id);
+const recorded = document.documentElement.hasAttribute("data-recorded-at");
 const query = byId("query");
 const controls = ["run", "edit", "reset"].map(byId);
 let selected, result, running = false;
@@ -327,8 +386,15 @@ function renderTrace(calls, ms) {
   }
 }
 
+function showAnswer(answer) {
+  result = answer.result;
+  renderTrace(answer.calls, answer.ms);
+  byId("answer").append(renderValue(result));
+  byId("raw-toggle").disabled = false;
+}
+
 async function run() {
-  if (running || !selected) return;
+  if (recorded || running || !selected) return;
   running = true;
   clearOutput();
   const wasEditing = !query.readOnly;
@@ -337,16 +403,13 @@ async function run() {
   buttons.forEach(button => button.disabled = true);
   message("Waiting for Orbital…");
   try {
-    const response = await fetch("/api/ask", {method: "POST", headers: {"Content-Type": "application/json"},
+    const response = await fetch("./api/ask", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({taxiql: query.value})});
     if (response.status === 429) throw new Error("You have run 20 queries in a minute. Try again in a minute.");
     if (response.status === 503) throw new Error("Orbital is busy. Try again shortly.");
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "The query failed. Try again shortly.");
-    result = data.result;
-    renderTrace(data.calls, data.ms);
-    byId("answer").append(renderValue(result));
-    byId("raw-toggle").disabled = false;
+    showAnswer(data);
     message("Answer received.");
   } catch (error) {
     message(error.message, true);
@@ -365,9 +428,25 @@ function select(question, button) {
   query.value = question.taxiql;
   query.rows = Math.min(14, Math.max(3, question.taxiql.split("\n").length));
   setEditing(false);
-  controls.forEach(b => b.disabled = false);
   clearOutput();
+  if (recorded) {
+    showAnswer(question);
+    byId("copy").disabled = false;
+    message("Recorded answer.");
+  } else {
+    controls.forEach(b => b.disabled = false);
+  }
 }
+
+byId("copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(query.value);
+    message("TaxiQL copied.");
+  } catch {
+    query.select();
+    message("TaxiQL selected. Use your browser’s Copy command.");
+  }
+});
 
 byId("edit").addEventListener("click", () => {
   setEditing(query.readOnly);
@@ -390,7 +469,7 @@ byId("raw-toggle").addEventListener("click", event => {
 async function checkStatus() {
   const pill = byId("status");
   try {
-    const response = await fetch("/api/status");
+    const response = await fetch("./api/status");
     if (!response.ok) throw new Error();
     const data = await response.json();
     pill.dataset.state = data.orbital;
@@ -405,9 +484,14 @@ async function checkStatus() {
 
 async function loadQuestions() {
   try {
-    const response = await fetch("/api/questions");
+    const response = await fetch(recorded ? "./snapshot.json" : "./api/questions");
     if (!response.ok) throw new Error();
-    const questions = await response.json();
+    const data = await response.json();
+    const questions = recorded ? data.questions : data;
+    if (recorded) {
+      const date = new Date(data.recorded_at).toLocaleString("en-GB", {dateStyle: "long", timeStyle: "short", timeZone: "UTC"});
+      byId("status").textContent = "Recorded from Orbital on " + date + " UTC";
+    }
     questions.forEach((q, index) => {
       const li = element("li");
       const button = element("button", q.title, "question");
@@ -415,18 +499,19 @@ async function loadQuestions() {
       button.addEventListener("click", () => {
         select(q, button);
         if (matchMedia("(max-width: 720px)").matches) byId("work").scrollIntoView();
-        run();
+        if (!recorded) run();
       });
       li.append(button);
       byId("questions").append(li);
       if (index === 0) select(q, button);
     });
   } catch {
+    if (recorded) byId("status").textContent = "Recording unavailable";
     message("The questions could not load. Refresh the page to try again.", true);
   }
 }
 
-checkStatus();
+if (!recorded) checkStatus();
 loadQuestions();
 </script>
 </body>

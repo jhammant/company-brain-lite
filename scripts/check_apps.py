@@ -14,8 +14,6 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
-
 APPS = Path(__file__).resolve().parent.parent / "apps"
 MCP = f"http://localhost:{os.environ.get('MCP_PORT', '9024')}"
 
@@ -46,6 +44,11 @@ def check(page, url, expect, wait_for):
 
 
 def main():
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        raise SystemExit("This check needs Playwright for Python and its Chromium browser.") from None
+
     failures = []
     with sync_playwright() as p:
         browser = p.chromium.launch()

@@ -413,6 +413,21 @@ class PublicDemoTest(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(body, (ROOT / "apps" / filename).read_bytes())
 
+    def test_screenshots_are_served_as_png_and_nothing_else(self):
+        # Arrange
+        image = next((ROOT / "demo/site/screenshots").glob("*.png"))
+
+        # Act
+        status, headers, body = self.get("/screenshots/" + image.name)
+
+        # Assert
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Content-Type"], "image/png")
+        self.assertEqual(body, image.read_bytes())
+        for path in ("/screenshots/", "/screenshots/missing.png", "/screenshots/../index.html",
+                     "/screenshots/%2e%2e/index.html", "/screenshots/Today.PNG", "/screenshots/a/b.png"):
+            self.assertEqual(self.get(path)[0], 404, path)
+
     def test_unknown_paths_are_plain_404s(self):
         for path in ("/missing", "/apps/other.html", "/apps/", "/apps/../README.md", "/apps/%2e%2e/site/index.html",
                      "/mcp", "/api/taxiql/else", "/_calls", "/apps/today.html/extra"):

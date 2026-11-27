@@ -11,7 +11,8 @@
   its own: one TaxiQL query asks Orbital, and Orbital joins the calendar (meetings), the CRM (who and which
   company) and the notes (commitments). Any other app that asks the same Orbital gets the same answer.
 
-  How it reaches Orbital, first match wins:
+  A static export reads exact query answers from the adjacent answers.json recording.
+  How it reaches a live Orbital, first match wins:
     1. ?direct=http://localhost:9024  the MCP bridge's /taxiql route, for trying the page in a browser.
     2. claude.use("mcp")              a published Claude app (in a browser or installed): it calls the
                                       company-brain connector's company_brain_query tool itself.
@@ -103,6 +104,10 @@ find { brain.MeetingAttendee[] } as {
 const CONNECTORS = ["company-brain", "host:company-brain"];
 const NOT_THERE = new Set(["server_not_connected", "server_not_found", "not_in_manifest", "selection_required"]);
 let mcpReady = null;
+const params = new URLSearchParams(location.search);
+const recordedAt = document.documentElement.dataset.recordedAt;
+const snapshot = Boolean(recordedAt) || params.get("snapshot") === "answers.json";
+let answersReady;
 
 function connectorApi() {
   // Published Claude apps reach connectors through claude.use("mcp"); anywhere else this resolves null.
@@ -126,7 +131,16 @@ function explain(e) {
 }
 
 async function askOrbital(taxiql) {
-  const direct = new URLSearchParams(location.search).get("direct");
+  if (snapshot) {
+    if (!answersReady) answersReady = fetch("./answers.json").then(response => {
+      if (!response.ok) throw new Error("The recorded answers could not be loaded.");
+      return response.json();
+    });
+    const answers = await answersReady;
+    if (Object.prototype.hasOwnProperty.call(answers, taxiql)) return answers[taxiql];
+    throw new Error("This query was not recorded. Run make demo-site in your own copy to see today's meetings.");
+  }
+  const direct = params.get("direct");
   if (direct) {
     const r = await fetch(direct.replace(/\/+$/, "") + "/taxiql", {
       method: "POST", headers: { "Content-Type": "text/plain" }, body: taxiql });
@@ -227,12 +241,19 @@ function render(rows) {
 
 async function load() {
   const out = document.getElementById("out");
-  out.replaceChildren(h("div", { class: "state" }, "Asking Orbital…"));
+  out.replaceChildren(h("div", { class: "state" }, snapshot ? "Loading recorded meetings…" : "Asking Orbital…"));
   try {
     render(await askOrbital(QUERY));
   } catch (e) {
     out.replaceChildren(h("div", { class: "state error" }, String(e.message || e)));
   }
+}
+
+if (snapshot) {
+  const date = recordedAt && new Date(recordedAt).toLocaleString("en-GB", {dateStyle: "long", timeStyle: "short", timeZone: "UTC"});
+  const label = date ? "Recorded from Orbital on " + date + " UTC" : "Recorded from Orbital";
+  document.querySelector(".via").replaceChildren(label + " · ", h("a", {href: "../index.html#setup"}, "Make it yours"));
+  document.getElementById("refresh").hidden = true;
 }
 
 document.getElementById("query").textContent = QUERY;

@@ -350,6 +350,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.not_found()
         if path == "/":
             return self.serve_html(self.demo.site / "index.html")
+        if path.startswith("/screenshots/"):
+            name = path[len("/screenshots/"):]
+            image = self.demo.site / "screenshots" / name
+            if re.fullmatch(r"[a-z0-9-]+\.png", name) and image.is_file():
+                return self.send_body(200, image.read_bytes(), "image/png")
+            return self.not_found()
         if path in APPS:
             location = "/apps/" + APPS[path] + "?direct=/api" + ("&q=priya" if path == "/who" else "")
             return self.send_body(302, b"", "text/plain", [("Location", location)])

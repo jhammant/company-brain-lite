@@ -6,8 +6,6 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from playwright.sync_api import expect, sync_playwright
-
 BASE = os.environ.get("DEMO_URL", "http://localhost:9030").rstrip("/")
 
 
@@ -16,6 +14,11 @@ def is_answer(response):
 
 
 def main():
+    try:
+        from playwright.sync_api import expect, sync_playwright
+    except ImportError:
+        raise SystemExit("This check needs Playwright for Python and its Chromium browser.") from None
+
     screenshots = Path(tempfile.mkdtemp(prefix="company-brain-demo-"))
     print(f"Screenshots: {screenshots}", flush=True)
     with sync_playwright() as playwright:
@@ -63,14 +66,14 @@ def main():
         expect(query).to_have_value(original)
         print("OK: edited query shows Orbital's error and resets")
 
-        for path, selector, text in (("/today", ".meeting", "Halden Freight"),
-                                     ("/who", ".card", "Priya Natarajan")):
+        for app, shot, selector, text in (("today", "today.png", ".meeting", "Halden Freight"),
+                                          ("who-is-this", "who.png", ".card", "Priya Natarajan")):
             page.goto(BASE + "/")
-            page.locator(f'a[href="{path}"]').click()
+            page.locator(f'a[href^="apps/{app}.html?direct=/api"]').click()
             expect(page.locator(selector).first).to_be_visible(timeout=65_000)
             expect(page.locator("main")).to_contain_text(text)
-            page.screenshot(path=screenshots / (path[1:] + ".png"), full_page=True)
-            print(f"OK: {path}")
+            page.screenshot(path=screenshots / shot, full_page=True)
+            print(f"OK: {app}")
         browser.close()
 
 
