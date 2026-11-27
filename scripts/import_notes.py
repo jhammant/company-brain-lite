@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # works with python3 -I too
 from import_common import EMAIL, ISO_DAY, iso_day, owner_email, record_id, report, write_feed
 
 TASK = re.compile(r"^\s*-\s+\[([ xX])\]\s+(.*)")

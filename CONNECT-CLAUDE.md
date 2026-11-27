@@ -29,8 +29,9 @@ cd company-brain-lite
 claude
 ```
 
-The first time, Claude Code asks whether to use the project's `company-brain` server. Say yes. The repo's
-`.claude/settings.json` allows the two read-only tools, so Claude does not ask again on every question.
+The first time, Claude Code asks you to trust the folder and whether to use the project's `company-brain`
+server. Say yes to both. Once the folder is trusted, the repo's `.claude/settings.json` allows the two read-only
+tools, so Claude does not ask again on every question.
 
 Check it is connected: type `/mcp` inside Claude Code (company-brain should show as connected), or run
 `claude mcp list` in a terminal.

@@ -10,6 +10,7 @@ from collections import defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # works with python3 -I too
 from import_common import EMAIL, record_id, report, write_feed
 
 # The first matching header wins. Keep specific export labels ahead of generic ones.

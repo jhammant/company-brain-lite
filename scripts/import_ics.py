@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import unquote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # works with python3 -I too
 from import_common import EMAIL, iso_day, owner_email, record_id, report, write_feed
 
 WEEKDAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
