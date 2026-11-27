@@ -1,4 +1,5 @@
 # company-brain-lite. Needs Docker (with compose) and python3. Override ports: make demo ORBITAL_PORT=9122
+-include .env   # ports or a path token saved by the setup skill
 ORBITAL_PORT ?= 9022
 MCP_PORT ?= 9024
 export ORBITAL_PORT MCP_PORT

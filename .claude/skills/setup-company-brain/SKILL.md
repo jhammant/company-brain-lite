@@ -37,7 +37,9 @@ Check quietly, then report in one line:
 - `python3 --version` is 3.9 or newer.
 - About 2.5 GB of memory is free.
 - Ports 9022 and 9024 are free. If something holds one, say what (`lsof -nP -iTCP:<port> -sTCP:LISTEN`) and use
-  `ORBITAL_PORT` / `MCP_PORT` to move ours. Never stop someone else's process.
+  `ORBITAL_PORT` / `MCP_PORT` to move ours. Never stop someone else's process. When you move them, write
+  `ORBITAL_PORT=<port>` and `MCP_PORT=<port>` to `.env` (git-ignored; the Makefile reads it) so every later
+  `make` uses them, and use the new MCP port in step 6.
 
 ## 1. Start the demo while you talk
 
@@ -119,8 +121,9 @@ where it went wrong (a column mapping, a missing email, the wrong "me" address),
 
 For each place they picked in round one:
 
-- **Claude Code**: `claude mcp add --transport http company-brain http://localhost:9024/mcp` (ask whether for this
-  project only or for all their projects; the second is `--scope user`). Suggest a first question: "Using
+- **Claude Code**: in this folder, start `claude` and approve `company-brain` (the repo's `.mcp.json`); if you
+  moved the MCP port, start it as `MCP_PORT=<port> claude`. For all their projects instead, with their OK:
+  `claude mcp add --transport http --scope user company-brain http://localhost:<MCP port>/mcp`. Suggest a first question: "Using
   company-brain, who am I meeting tomorrow and what do I owe them?"
 - **Claude Desktop**: show the config from GUIDE.md ("Claude Desktop") with this folder's real path, and edit the
   file only after they say yes. Tell them to restart Claude Desktop.

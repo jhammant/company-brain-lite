@@ -7,7 +7,9 @@ own data, and connect it. Do the work; ask them only what the setup skill asks.
 ## 1. Get the code
 
 - Check `git --version`. If git is missing, tell them how to install it for their OS and stop.
-- Clone into a folder called `company-brain-lite` in the current directory, unless they named another place:
+- Clone with plain `git` (the repo is public; no `gh` or sign-in needed) straight into a folder called
+  `company-brain-lite` in the current working directory, unless they named another place. Do not clone into a
+  temporary folder first:
 
   ```bash
   git clone https://github.com/jhammant/company-brain-lite
@@ -32,7 +34,8 @@ If they only want to see it working, run `make demo` and show the answer and the
 
 The repo's `.mcp.json` only loads when Claude Code starts inside the folder. So at the end either:
 
-- tell them to start `claude` in the `company-brain-lite` folder and approve `company-brain` when asked, or
+- tell them to start `claude` in the `company-brain-lite` folder and approve `company-brain` when asked (if the
+  setup moved the MCP server off port 9024, start it as `MCP_PORT=<port> claude` so `.mcp.json` follows), or
 - with their OK, add it for every project:
   `claude mcp add --transport http --scope user company-brain http://localhost:9024/mcp`
 
