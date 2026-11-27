@@ -470,14 +470,17 @@ class PublicDemoTest(unittest.TestCase):
             self.assertNotIn("://", headers["Content-Security-Policy"])
             self.assertNotIn(b"metrics.example", body)
 
-    def test_setup_section_shows_browser_and_claude_commands(self):
+    def test_setup_section_leads_with_claude_onboarding(self):
+        # Arrange / Act
         _, _, body = self.get("/")
 
+        # Assert
         setup = body.decode().split('<section id="setup">', 1)[1].split("</section>", 1)[0]
-
-        self.assertRegex(setup, r"make demo-site\s+#[^\n]*local URL")
-        self.assertRegex(setup, r"make demo\s+#[^\n]*Claude")
-        self.assertIn("claude mcp add --transport http", setup)
+        self.assertRegex(setup, r"git clone https://github.com/jhammant/company-brain-lite\s+cd company-brain-lite\s+claude")
+        self.assertIn("set up my company brain", setup)
+        self.assertIn("CONNECT-CLAUDE.md", setup)
+        self.assertIn("make demo</code>", setup)
+        self.assertIn("make demo-site</code>", setup)
 
     def test_security_headers_on_success_redirect_and_errors(self):
         for status, headers, _ in (self.get("/"), self.get("/who"), self.get("/nope"), self.get("/api/taxiql"),

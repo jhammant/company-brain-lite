@@ -247,17 +247,20 @@ footer { border-top: 1px solid var(--line); font-size: .88rem; }
     </section>
     <section id="setup"><h2>Make it yours</h2>
       <ol>
-        <li><strong>Run the brain.</strong> You need Docker and about ten minutes.
+        <li><strong>Get it and open it in Claude Code.</strong> You need Docker and about ten minutes.
           <pre><code>git clone https://github.com/jhammant/company-brain-lite
 cd company-brain-lite
-make demo       # Start the brain for Claude.</code></pre>
-          You can also run this page locally.
-          <pre><code>make demo-site  # Open the local URL it prints.</code></pre></li>
-        <li><strong>Connect Claude.</strong> Add your local brain to Claude Code.
-          <pre><code>claude mcp add --transport http company-brain http://localhost:9024/mcp</code></pre></li>
-        <li><strong>Bring your own data.</strong> <a href="https://github.com/jhammant/company-brain-lite/blob/main/GUIDE.md">Point the Taxi model at your own sources</a>.</li>
-        <li><strong>Make a small app.</strong> Start with <a href="https://github.com/jhammant/company-brain-lite/tree/main/apps">one of the two example apps</a>.</li>
+claude</code></pre></li>
+        <li><strong>Say "set up my company brain".</strong> Claude asks who it is for, which sources you want and where
+          they live, tells you how to export each one, then builds your brain from those exports on your own machine
+          and shows you the answer for your week.</li>
+        <li><strong>Ask it anything.</strong> Claude Code connects itself in that folder. For Claude Desktop, claude.ai and
+          the mobile apps, see <a href="https://github.com/jhammant/company-brain-lite/blob/main/CONNECT-CLAUDE.md">Connect Claude</a>.</li>
+        <li><strong>Make a small app.</strong> Start with <a href="https://github.com/jhammant/company-brain-lite/tree/main/apps">one of the two example apps</a>.
+          Every app asks the same Orbital, so they all agree.</li>
       </ol>
+      <p class="note">Only want to look around first? <code>make demo</code> runs it on the made-up data, and
+        <code>make demo-site</code> runs this page locally.</p>
     </section>
   </div>
 </main>
