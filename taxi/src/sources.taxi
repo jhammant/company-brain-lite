@@ -1,0 +1,71 @@
+// sources.taxi: the three sources, each its own service, as they would be in a real company. In this demo one
+// small Python process (feeds/feeds.py) serves all three from JSON files, on separate paths. Point a baseUrl at
+// your real CRM, calendar or notes API (or a thin adapter in front of it) and the queries do not change.
+//
+// Each source has root lists (keyed on a filter you give) and keyed lookups (keyed on a join type). Orbital
+// plans the hops between sources from the types; nothing here says "the calendar links to the CRM".
+import taxi.http.HttpService
+import taxi.http.HttpOperation
+
+namespace brain {
+
+   // ---- CRM: people and companies -----------------------------------------------------------------------------
+   @HttpService(baseUrl = "http://feeds:8790/crm")
+   service CrmApi {
+      // Root lists. given { brain.NameQuery = 'priya' } find { brain.Person[] }
+      @HttpOperation(method = "GET", url = "/people?q={q}")
+      operation findPeople( @PathVariable("q") q : NameQuery ) : Person[]
+
+      @HttpOperation(method = "GET", url = "/companies?q={q}")
+      operation findCompanies( @PathVariable("q") q : CompanyQuery ) : Company[]
+
+      // Keyed lookups: these are the hops other sources use to reach a person or a company.
+      @HttpOperation(method = "GET", url = "/people/by-email?email={email}")
+      operation personByEmail( @PathVariable("email") email : EmailAddress ) : Person( EmailAddress == email )
+
+      @HttpOperation(method = "GET", url = "/companies/by-id?id={id}")
+      operation companyById( @PathVariable("id") id : CompanyId ) : Company( CompanyId == id )
+
+      @HttpOperation(method = "GET", url = "/companies/contacts?id={id}")
+      operation contactsAt( @PathVariable("id") id : CompanyId ) : CompanyContact[]
+   }
+
+   // ---- calendar: meetings ------------------------------------------------------------------------------------
+   @HttpService(baseUrl = "http://feeds:8790/calendar")
+   service CalendarApi {
+      // Root lists. given { brain.CalendarWindow = 'today' } find { brain.MeetingAttendee[] }
+      @HttpOperation(method = "GET", url = "/meetings?window={window}")
+      operation meetingsIn( @PathVariable("window") window : CalendarWindow ) : Meeting[]
+
+      @HttpOperation(method = "GET", url = "/attendees?window={window}")
+      operation attendeesIn( @PathVariable("window") window : CalendarWindow ) : MeetingAttendee[]
+
+      // Keyed lookups.
+      @HttpOperation(method = "GET", url = "/meetings/by-id?id={id}")
+      operation meetingById( @PathVariable("id") id : MeetingId ) : Meeting( MeetingId == id )
+
+      @HttpOperation(method = "GET", url = "/meetings/with?email={email}")
+      operation meetingsWith( @PathVariable("email") email : EmailAddress ) : PersonMeeting[]
+   }
+
+   // ---- notes: commitments and notes --------------------------------------------------------------------------
+   @HttpService(baseUrl = "http://feeds:8790/notes")
+   service NotesApi {
+      // Root lists. given { brain.DueWindow = 'overdue' } find { brain.Commitment[] }
+      @HttpOperation(method = "GET", url = "/commitments?window={window}")
+      operation commitmentsDue( @PathVariable("window") window : DueWindow ) : Commitment[]
+
+      @HttpOperation(method = "GET", url = "/notes?q={q}")
+      operation findNotes( @PathVariable("q") q : NoteQuery ) : Note[]
+
+      // Keyed lookups: open commitments and notes between me and one person.
+      @HttpOperation(method = "GET", url = "/commitments/i-owe?email={email}")
+      operation whatIOwe( @PathVariable("email") email : EmailAddress ) : MyPromise[]
+
+      @HttpOperation(method = "GET", url = "/commitments/owed-to-me?email={email}")
+      operation whatTheyOweMe( @PathVariable("email") email : EmailAddress ) : TheirPromise[]
+
+      @HttpOperation(method = "GET", url = "/notes/about?email={email}")
+      operation notesAbout( @PathVariable("email") email : EmailAddress ) : PersonNote[]
+   }
+}

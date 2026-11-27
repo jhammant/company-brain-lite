@@ -1,0 +1,126 @@
+# company-brain-lite
+
+A small company "brain" (people, companies, meetings, commitments, notes) that you can run on your laptop in
+about ten minutes, with [Orbital](https://orbitalhq.com) in the middle. Claude, and every little app you make
+in Claude, asks the same Orbital. So they all agree on who a person is, which company they work for, and what
+you promised them.
+
+It is a cut-down, open version of the brain I run my own work on. The data here is made up: a company called
+Fernwood Analytics, 15 people, 8 companies, 20 meetings, 25 commitments and 12 notes.
+
+## Why one Orbital behind many small apps
+
+Claude makes it easy to build a small app in a few minutes: a "today" page, a "who is this?" lookup, a renewal
+tracker. The catch is the data. If each app wires up its own sources, each one decides for itself what a
+customer is, how a calendar invite maps to a person, and which notes belong to whom. After five apps you have
+five answers.
+
+With Orbital in the middle:
+
+- The sources are described once, in [Taxi](https://orbitalhq.com), with shared types. An `EmailAddress` in
+  the calendar is the same `EmailAddress` as in the CRM and in the notes.
+- Orbital works out the joins from those types. No app writes join code.
+- Every app asks the same question the same way, so the answers agree. Fix a mapping once and every app gets it.
+- Add a source and every app can use it. No app changes.
+
+## What is in it
+
+| Folder | What |
+| --- | --- |
+| `taxi/` | The Taxi model: shared types and records (`model.taxi`), and three separate sources (`sources.taxi`): a CRM, a calendar and notes. |
+| `feeds/` | A small Python service (standard library only) that serves the three sources from JSON files in `feeds/data/`. |
+| `mcp/` | A small MCP server (standard library only) that lets Claude read the model and run TaxiQL on Orbital. |
+| `apps/` | Two single-file HTML apps for Claude: **Today** and **Who is this?** |
+| `scripts/smoke.py` | Asks one joined question through MCP and prints the answer. |
+| `queries/` | Example TaxiQL queries. |
+| `docker-compose.yml` | Orbital, its Postgres, the feeds and the MCP server. |
+
+Each source knows only its own part. The calendar has meetings and attendees' email addresses. The CRM has
+people and companies. The notes have commitments and notes, keyed by email address. Asking "what do I owe the
+people I'm meeting this week, and where do they work?" needs all three, and Orbital does the joining.
+
+## Quickstart
+
+You need Docker (with compose), Python 3 and about 2.5 GB of free memory. The first start downloads about
+1 GB.
+
+```bash
+cd company-brain-lite
+make demo            # docker compose up -d, then scripts/smoke.py
+```
+
+`make demo` starts the stack, waits for Orbital, and asks the joined question through the MCP server. The
+answer looks like this (dates move with today's date):
+
+```text
+Q: What do I owe the people I'm meeting in the next seven days, and at which companies do they work?
+
+Priya Natarajan (Halden Freight)
+  meeting: 2026-11-25 11:00 Halden Freight: expansion to the Antwerp hub
+  - Send the Antwerp hub sizing estimate, due 2026-11-24  OVERDUE
+  - Book a site visit to Rotterdam, due 2026-12-03
+Elena Marsh (Northgate Mutual)
+  ...
+OK: one answer joined the calendar, the CRM and the notes.
+```
+
+Then:
+
+- Orbital's UI is at <http://localhost:9022>. Paste a query from `queries/examples.taxiql` into it.
+- `make logs` shows each call Orbital makes to the three sources while it answers.
+- `make apps` prints local links to the two apps, running against the demo.
+- `docker compose down` stops it all.
+
+Port 9022 or 9024 already in use? `make demo ORBITAL_PORT=9122 MCP_PORT=9124`.
+
+## Connect Claude
+
+The MCP server is at `http://localhost:9024/mcp`. In Claude Code:
+
+```bash
+claude mcp add --transport http company-brain http://localhost:9024/mcp
+```
+
+Then ask: "Using company-brain, what do I owe the people I'm meeting this week?" Claude reads the model, writes
+the TaxiQL and runs it.
+
+[GUIDE.md](GUIDE.md) covers Claude Desktop, a remote connector for claude.ai (through a tunnel, with the
+warnings that go with it), installing the two apps, and adding your own source.
+
+## A fourth source: the wiki
+
+There is also a wiki: 21 pages about the people and companies, of the kind an LLM writes from your records,
+each citing what it read. A small service indexes the folder and Orbital joins the pages to the other three
+sources on `EmailAddress` and `CompanyId`, so a wiki search hit can be followed straight to the person's
+meetings and promises. `python3 scripts/check_wiki.py` asks four joined questions and checks the answers.
+[WIKI.md](WIKI.md) has the page format and how to point it at your own pages.
+
+## What has been tested, and what has not
+
+Tested on 25 Nov 2026 on a Mac (Apple silicon, Docker through OrbStack):
+- `make test`: the unit tests for the feeds, the wiki and the MCP server, and its HTTP and stdio transports.
+- `make demo`: Orbital started with the package loaded, and `scripts/smoke.py` asked its joined question through
+  the MCP server. One answer came back from the calendar, the CRM and the notes: 14 attendee rows, 13 people,
+  something owed to 11 of them.
+- `scripts/check_wiki.py`: four joined questions over the wiki, the CRM, the calendar and the notes.
+- `scripts/check_apps.py` in Chromium: both apps against the running demo, in direct mode, through a stand-in
+  for a published Claude app's connector calls (each call sent to the real MCP server), and through a stand-in
+  for a chat artifact's `window.claude.complete`.
+
+On a busy machine Orbital can take several minutes to start; `smoke.py` waits for it.
+
+Not tested: Claude Desktop, apps installed with "Install as app", and the remote connector through a tunnel.
+The steps for them in GUIDE.md follow the published instructions but have not been run end to end.
+
+## A note on Orbital's own MCP server
+
+Orbital has its own MCP endpoint (`/api/default/default/mcp`) with one tool, `execute_request`, that takes a
+plain-English question. It turns the question into TaxiQL with Orbital's copilot, which is a separate service
+that this demo does not include. Without it that tool cannot answer, so this repo ships `mcp/taxiql_mcp.py`
+instead: Claude writes the TaxiQL itself. If you run Orbital with its copilot, you can point Claude at
+Orbital's endpoint as well (GUIDE.md).
+
+## Licence
+
+MIT. Copyright (c) 2026 Jon Hammant. Orbital itself is a separate product with its own licence; see
+<https://orbitalhq.com>.

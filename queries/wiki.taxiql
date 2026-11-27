@@ -1,0 +1,36 @@
+// TaxiQL for the wiki source (taxi/src/wiki.taxi). Each one joins the wiki to another source.
+
+// W1. Search the wiki, then follow each hit to the CRM: who is it, and where do they work?
+//     wiki (search) -> CRM (person, company)
+given { brain.WikiQuery = 'antwerp hub' }
+find { brain.WikiHit[] } as {
+   page    : brain.WikiTitle
+   kind    : brain.WikiKind
+   snippet : brain.WikiSnippet
+   name    : brain.PersonName
+   company : brain.CompanyName
+}[]
+
+// W2. The people I'm meeting in the next seven days, with what the wiki says about each and what I owe them.
+//     calendar (attendees) -> CRM (person) -> wiki (their page) -> notes (my promises)
+given { brain.CalendarWindow = 'next-7-days' }
+find { brain.MeetingAttendee[] } as {
+   meeting : brain.MeetingTitle
+   name    : brain.PersonName
+   wiki    : brain.PersonWiki
+   iOwe    : brain.MyPromise[]
+}[]
+
+// W3. Every customer and prospect with its wiki page and the people we know there.
+//     CRM (companies, contacts) -> wiki (the company's page)
+given { brain.CompanyQuery = '' }
+find { brain.Company[] } as {
+   company  : brain.CompanyName
+   stage    : brain.RelationshipStage
+   wiki     : brain.CompanyWiki
+   contacts : brain.CompanyContact[]
+}[]
+
+// W4. One page in full, for when the lede is not enough.
+given { brain.WikiPageId = 'person/priya-natarajan' }
+find { brain.WikiPageText }

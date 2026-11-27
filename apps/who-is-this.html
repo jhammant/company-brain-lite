@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who is this?</title>
+<!--
+  Who is this? Type a name or an email address; get the person, their company, your last and next meeting,
+  open commitments both ways, and recent notes.
+
+  It reads through the Orbital connector ("company-brain", the MCP server in this repo). It holds no data of
+  its own: one TaxiQL query asks Orbital, and Orbital joins the CRM (person, company), the calendar (meetings
+  with them) and the notes (commitments, notes). The "Today" app asks the same Orbital, so the two always
+  agree on who someone is and which company they belong to.
+
+  How it reaches Orbital, first match wins:
+    1. ?direct=http://localhost:9024  the MCP bridge's /taxiql route, for trying the page in a browser.
+    2. claude.use("mcp")              a published Claude app (in a browser or installed): it calls the
+                                      company-brain connector's company_brain_query tool itself.
+    3. window.claude.complete         a chat artifact: Claude runs the query with the connector and hands
+                                      back the rows.
+-->
+<style>
+  :root {
+    --ink: #1d2327; --muted: #66707a; --line: #e3e6e8; --bg: #f7f6f2; --card: #fff;
+    --accent: #2f6f5e; --late: #b3261e; --late-bg: #fdecea; --soft: #eef4f1;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+         color: var(--ink); background: var(--bg); }
+  header { padding: 20px 24px 14px; border-bottom: 1px solid var(--line); background: var(--card); }
+  h1 { font-size: 22px; margin: 0 0 2px; letter-spacing: -0.01em; }
+  .via { color: var(--muted); font-size: 13px; }
+  .via b { color: var(--accent); font-weight: 600; }
+  form { display: flex; gap: 8px; margin-top: 12px; }
+  input { flex: 1; font: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
+  input:focus { outline: 2px solid var(--soft); border-color: var(--accent); }
+  button { font: inherit; border: 1px solid var(--accent); background: var(--accent); color: #fff;
+           border-radius: 8px; padding: 8px 16px; cursor: pointer; }
+  main { max-width: 860px; margin: 0 auto; padding: 18px 24px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px;
+          padding: 16px; }
+  .name { font-size: 19px; font-weight: 650; }
+  .role { color: var(--muted); }
+  .chip { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--soft);
+          color: var(--accent); margin-left: 6px; vertical-align: 2px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; margin-top: 14px; }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+           margin-bottom: 2px; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { padding: 2px 0; }
+  .muted, .due { color: var(--muted); }
+  .due { font-size: 13px; white-space: nowrap; }
+  .late { color: var(--late); background: var(--late-bg); border-radius: 4px; padding: 0 5px; font-size: 12px;
+          font-weight: 600; margin-left: 4px; }
+  .note-title { font-weight: 600; }
+  .state { background: var(--card); border: 1px dashed var(--line); border-radius: 12px; padding: 18px;
+           color: var(--muted); }
+  .state.error { border-color: var(--late); color: var(--late); white-space: pre-wrap; }
+  details { margin-top: 24px; color: var(--muted); font-size: 13px; }
+  pre { background: var(--soft); padding: 12px; border-radius: 8px; overflow: auto; color: var(--ink); }
+  @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Who is this?</h1>
+  <span class="via">Reads your company brain through the <b>Orbital connector</b> (company-brain)</span>
+  <form id="search">
+    <input id="q" name="q" placeholder="A name or an email address, e.g. Priya or daniel.cho@" autocomplete="off" autofocus>
+    <button type="submit">Look up</button>
+  </form>
+</header>
+<main>
+  <div id="out"><div class="state">Type a name or an email address.</div></div>
+  <details>
+    <summary>How this works</summary>
+    <p>One TaxiQL query. The CRM finds the person and their company; Orbital takes their email address to the
+       calendar for meetings and to the notes for commitments and notes.</p>
+    <pre id="query"></pre>
+  </details>
+</main>
+<script>
+// Only letters, digits, spaces and . @ - _ reach the query; quotes and everything else are dropped.
+const clean = s => String(s || "").replace(/[^\p{L}\p{N} .@_-]/gu, "").trim().slice(0, 80);
+
+const queryFor = q => `given { brain.NameQuery = '${clean(q)}' }
+find { brain.Person[] } as {
+   name     : brain.PersonName
+   title    : brain.JobTitle
+   email    : brain.EmailAddress
+   city     : brain.City
+   isMe     : brain.IsMe
+   company  : brain.CompanyName
+   stage    : brain.RelationshipStage
+   sector   : brain.Sector
+   owner    : brain.AccountOwner
+   meetings : brain.PersonMeeting[]
+   iOwe     : brain.MyPromise[]
+   theyOwe  : brain.TheirPromise[]
+   notes    : brain.PersonNote[]
+}[]`;
+
+// ---- reaching Orbital ------------------------------------------------------------------------------------
+// The connector, by the names Claude knows it by: "company-brain" when it was added in claude.ai (Settings ->
+// Connectors, through a tunnel), "host:company-brain" when it runs on this Mac and was added to the Claude
+// desktop app. A published app declares the one it uses (see GUIDE.md, "Install an app").
+const CONNECTORS = ["company-brain", "host:company-brain"];
+const NOT_THERE = new Set(["server_not_connected", "server_not_found", "not_in_manifest", "selection_required"]);
+let mcpReady = null;
+
+function connectorApi() {
+  // Published Claude apps reach connectors through claude.use("mcp"); anywhere else this resolves null.
+  if (!mcpReady) mcpReady = (window.claude && typeof window.claude.use === "function")
+    ? window.claude.use("mcp").catch(() => null) : Promise.resolve(null);
+  return mcpReady;
+}
+
+function explain(e) {
+  const code = e && e.code;
+  if (code === "needs_reauth") return "Reconnect the company-brain connector in Claude (Settings, Connectors).";
+  if (code === "server_not_connected" || code === "server_not_found" || code === "selection_required")
+    return "The company-brain connector isn't connected. Add it in Claude, or run it on this Mac and open " +
+           "this app in the Claude desktop app (GUIDE.md, \"Connect Claude\").";
+  if (code === "not_in_manifest") return "This app isn't allowed to use company-brain. Allow it from the " +
+                                         "app's Permissions menu, then press Refresh.";
+  if (code === "approval_required") return "Claude needs your OK to ask company-brain. Press Refresh and allow it.";
+  if (code === "server_unavailable") return "Orbital didn't answer. Is the demo running (make up)? Then press Refresh.";
+  if (code === "cancelled") return "The query was cancelled. Press Refresh to ask again.";
+  return String((e && e.message) || e);
+}
+
+async function askOrbital(taxiql) {
+  const direct = new URLSearchParams(location.search).get("direct");
+  if (direct) {
+    const r = await fetch(direct.replace(/\/+$/, "") + "/taxiql", {
+      method: "POST", headers: { "Content-Type": "text/plain" }, body: taxiql });
+    const body = await r.json();
+    if (!r.ok) throw new Error(body.error || ("HTTP " + r.status));
+    return body;
+  }
+  const mcp = await connectorApi();
+  if (mcp) {
+    let last = null;
+    for (const server of CONNECTORS) {
+      try {
+        const result = await mcp.callTool(server, "company_brain_query", { taxiql }, { cache: false });
+        const rows = result.payload;
+        return typeof rows === "string" ? parseJson(rows) : rows;
+      } catch (e) {
+        last = e;
+        if (e && NOT_THERE.has(e.code)) continue;   // try the other name
+        throw new Error(explain(e));
+      }
+    }
+    throw new Error(explain(last));
+  }
+  if (window.claude && typeof window.claude.complete === "function") {
+    // A chat artifact (not published as an app): ask Claude to run the query with the connector.
+    const reply = await window.claude.complete(
+      "Use the company_brain_query tool from the company-brain connector (Orbital) to run exactly this " +
+      "TaxiQL query, unchanged:\n\n" + taxiql + "\n\nReply with only the JSON the tool returned: no prose, " +
+      "no code fences. If the tool fails, reply with {\"error\": \"<what it said>\"}.");
+    const data = parseJson(reply);
+    if (data && !Array.isArray(data) && data.error) throw new Error(data.error);
+    return data;
+  }
+  throw new Error("Not connected. Publish this as a Claude app that uses the company-brain connector, " +
+                  "or add ?direct=http://localhost:9024 to the address to try it against a local demo.");
+}
+
+function parseJson(text) {
+  const t = String(text || "").trim();
+  try { return JSON.parse(t); } catch (_) { /* fall through: pick the JSON out of the reply */ }
+  const start = t.search(/[\[{]/), end = Math.max(t.lastIndexOf("]"), t.lastIndexOf("}"));
+  if (start >= 0 && end > start) return JSON.parse(t.slice(start, end + 1));
+  throw new Error("Claude's reply had no JSON in it: " + t.slice(0, 200));
+}
+
+// ---- rendering -------------------------------------------------------------------------------------------
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+  for (const kid of kids.flat()) if (kid != null && kid !== false)
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+const day = iso => new Date(iso.length > 10 ? iso : iso + "T00:00:00")
+  .toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+const when = iso => day(iso) + ", " + iso.slice(11, 16);
+
+function promiseList(items) {
+  if (!items || !items.length) return h("div", { class: "muted" }, "Nothing open.");
+  return h("ul", {}, items.map(k => h("li", {}, k.text, " ",
+    h("span", { class: "due" }, "· due " + day(k.due)), k.overdue ? h("span", { class: "late" }, "overdue") : null)));
+}
+
+function section(label, body) { return h("div", {}, h("div", { class: "label" }, label), body); }
+
+function personCard(p) {
+  const meetings = p.meetings || [];                          // newest first
+  const last = meetings.find(m => m.tense === "past");
+  const next = [...meetings].reverse().find(m => m.tense !== "past");
+  const meetingLine = m => m ? h("div", {}, m.title, h("div", { class: "due" }, when(m.start) + " · " + m.location))
+                             : h("div", { class: "muted" }, "None.");
+  const notes = (p.notes || []).slice(0, 3);
+  return h("section", { class: "card" },
+    h("div", { class: "name" }, p.name, p.isMe ? h("span", { class: "chip" }, "you") : null),
+    h("div", { class: "role" }, [p.title, p.company].filter(Boolean).join(", "),
+      p.stage && p.stage !== "us" ? h("span", { class: "chip" }, p.stage) : null),
+    h("div", { class: "due" }, [p.email, p.city, p.sector, p.owner && p.stage !== "us" ? "account: " + p.owner : null]
+      .filter(Boolean).join(" · ")),
+    h("div", { class: "grid" },
+      section("Last meeting", meetingLine(last)),
+      section("Next meeting", meetingLine(next)),
+      section("You owe them", promiseList(p.iOwe)),
+      section("They owe you", promiseList(p.theyOwe)),
+      notes.length ? section("Notes", h("ul", {}, notes.map(n => h("li", {},
+        h("span", { class: "note-title" }, n.title), " ", h("span", { class: "due" }, day(n.date)),
+        h("div", {}, n.text))))) : null));
+}
+
+async function lookup(q) {
+  const out = document.getElementById("out");
+  const query = queryFor(q);
+  document.getElementById("query").textContent = query;
+  if (!clean(q)) { out.replaceChildren(h("div", { class: "state" }, "Type a name or an email address.")); return; }
+  out.replaceChildren(h("div", { class: "state" }, "Asking Orbital…"));
+  try {
+    const rows = await askOrbital(query);
+    out.replaceChildren(...(rows.length ? rows.map(personCard)
+      : [h("div", { class: "state" }, `Nobody matching “${clean(q)}”.`)]));
+  } catch (e) {
+    out.replaceChildren(h("div", { class: "state error" }, String(e.message || e)));
+  }
+}
+
+document.getElementById("query").textContent = queryFor("priya");
+document.getElementById("search").addEventListener("submit", e => {
+  e.preventDefault();
+  lookup(document.getElementById("q").value);
+});
+const initial = new URLSearchParams(location.search).get("q");
+if (initial) { document.getElementById("q").value = initial; lookup(initial); }
+</script>
+</body>
+</html>

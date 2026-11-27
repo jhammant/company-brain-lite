@@ -1,0 +1,30 @@
+# company-brain-lite. Needs Docker (with compose) and python3. Override ports: make demo ORBITAL_PORT=9122
+ORBITAL_PORT ?= 9022
+MCP_PORT ?= 9024
+export ORBITAL_PORT MCP_PORT
+
+.PHONY: demo up smoke apps logs test down clean
+
+demo: up smoke ## start everything, then ask one joined question
+
+up:
+	docker compose up -d
+
+smoke: ## ask the joined question through the MCP bridge (waits for Orbital to finish starting)
+	python3 scripts/smoke.py
+
+apps: ## print the local URLs for the two example apps (direct mode)
+	@echo "Today:        file://$(CURDIR)/apps/today.html?direct=http://localhost:$(MCP_PORT)"
+	@echo "Who is this?: file://$(CURDIR)/apps/who-is-this.html?direct=http://localhost:$(MCP_PORT)&q=priya"
+
+logs: ## watch Orbital call the three sources
+	docker compose logs -f feeds
+
+test: ## unit tests for the feeds and the MCP bridge (no Docker)
+	python3 -m unittest discover -s tests
+
+down:
+	docker compose down
+
+clean: ## stop and drop Orbital's database volume too
+	docker compose down -v

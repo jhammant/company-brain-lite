@@ -1,0 +1,47 @@
+// Example TaxiQL for the company brain. Paste one into Orbital's query editor (http://localhost:9022), or hand
+// it to Claude's company_brain_query tool. Each needs more than one source; Orbital plans the joins.
+
+// 1. What do I owe the people I'm meeting in the next seven days, and where do they work?
+//    calendar (attendees) -> CRM (person, company) -> notes (my promises)
+given { brain.CalendarWindow = 'next-7-days' }
+find { brain.MeetingAttendee[] } as {
+   meeting : brain.MeetingTitle
+   start   : brain.MeetingStart
+   email   : brain.EmailAddress
+   name    : brain.PersonName
+   company : brain.CompanyName
+   iOwe    : brain.MyPromise[]
+}[]
+
+// 2. Who is Priya? CRM (person, company) -> calendar (meetings) -> notes (commitments, notes)
+given { brain.NameQuery = 'priya' }
+find { brain.Person[] } as {
+   name     : brain.PersonName
+   title    : brain.JobTitle
+   company  : brain.CompanyName
+   stage    : brain.RelationshipStage
+   meetings : brain.PersonMeeting[]
+   iOwe     : brain.MyPromise[]
+   theyOwe  : brain.TheirPromise[]
+   notes    : brain.PersonNote[]
+}[]
+
+// 3. Everything overdue, both ways: notes -> CRM (who, which company) -> calendar (the meeting it came from)
+given { brain.DueWindow = 'overdue' }
+find { brain.Commitment[] } as {
+   text      : brain.CommitmentText
+   direction : brain.CommitmentDirection
+   due       : brain.DueDate
+   who       : brain.PersonName
+   company   : brain.CompanyName
+   madeIn    : brain.MeetingTitle
+}[]
+
+// 4. Every company, its stage and owner, and the people we know there
+given { brain.CompanyQuery = '' }
+find { brain.Company[] } as {
+   name     : brain.CompanyName
+   stage    : brain.RelationshipStage
+   owner    : brain.AccountOwner
+   contacts : brain.CompanyContact[]
+}[]

@@ -1,0 +1,30 @@
+{
+  "_about": "Made-up CRM for a made-up company. Every name, company and address here is invented; domains use .example.",
+  "companies": [
+    {"company_id": "c-01", "name": "Fernwood Analytics", "domain": "fernwood.example", "sector": "Data analytics software", "stage": "us", "owner": "Sam Rivera"},
+    {"company_id": "c-02", "name": "Halden Freight", "domain": "haldenfreight.example", "sector": "Logistics", "stage": "customer", "owner": "Sam Rivera"},
+    {"company_id": "c-03", "name": "Northgate Mutual", "domain": "northgatemutual.example", "sector": "Insurance", "stage": "prospect", "owner": "Sam Rivera"},
+    {"company_id": "c-04", "name": "Brightwater Health", "domain": "brightwater.example", "sector": "Healthcare", "stage": "customer", "owner": "Tom Lindqvist"},
+    {"company_id": "c-05", "name": "Kestrel Energy", "domain": "kestrelenergy.example", "sector": "Energy", "stage": "prospect", "owner": "Sam Rivera"},
+    {"company_id": "c-06", "name": "Larkspur Retail", "domain": "larkspur.example", "sector": "Retail", "stage": "customer", "owner": "Tom Lindqvist"},
+    {"company_id": "c-07", "name": "Quillon Partners", "domain": "quillon.example", "sector": "Consultancy", "stage": "partner", "owner": "Maya Okafor"},
+    {"company_id": "c-08", "name": "Ashby Cloud", "domain": "ashbycloud.example", "sector": "Cloud hosting", "stage": "supplier", "owner": "Maya Okafor"}
+  ],
+  "people": [
+    {"person_id": "p-01", "name": "Sam Rivera", "email": "sam@fernwood.example", "title": "Head of Partnerships", "company_id": "c-01", "city": "London", "is_me": true},
+    {"person_id": "p-02", "name": "Maya Okafor", "email": "maya@fernwood.example", "title": "CTO", "company_id": "c-01", "city": "London", "is_me": false},
+    {"person_id": "p-03", "name": "Tom Lindqvist", "email": "tom@fernwood.example", "title": "Customer Success Lead", "company_id": "c-01", "city": "Manchester", "is_me": false},
+    {"person_id": "p-04", "name": "Priya Natarajan", "email": "priya@haldenfreight.example", "title": "Head of Operations", "company_id": "c-02", "city": "Rotterdam", "is_me": false},
+    {"person_id": "p-05", "name": "Owen Hart", "email": "owen.hart@haldenfreight.example", "title": "Data Engineer", "company_id": "c-02", "city": "Rotterdam", "is_me": false},
+    {"person_id": "p-06", "name": "Elena Marsh", "email": "elena.marsh@northgatemutual.example", "title": "Chief Data Officer", "company_id": "c-03", "city": "Edinburgh", "is_me": false},
+    {"person_id": "p-07", "name": "Daniel Cho", "email": "daniel.cho@northgatemutual.example", "title": "Procurement Manager", "company_id": "c-03", "city": "Edinburgh", "is_me": false},
+    {"person_id": "p-08", "name": "Grace Adebayo", "email": "grace@brightwater.example", "title": "Director of Analytics", "company_id": "c-04", "city": "Leeds", "is_me": false},
+    {"person_id": "p-09", "name": "Lukas Brandt", "email": "lukas@kestrelenergy.example", "title": "Head of Trading Systems", "company_id": "c-05", "city": "Hamburg", "is_me": false},
+    {"person_id": "p-10", "name": "Sofia Reyes", "email": "sofia@kestrelenergy.example", "title": "VP Engineering", "company_id": "c-05", "city": "Hamburg", "is_me": false},
+    {"person_id": "p-11", "name": "Hannah Price", "email": "hannah@larkspur.example", "title": "Head of Insights", "company_id": "c-06", "city": "Bristol", "is_me": false},
+    {"person_id": "p-12", "name": "Marcus Bell", "email": "marcus@larkspur.example", "title": "IT Director", "company_id": "c-06", "city": "Bristol", "is_me": false},
+    {"person_id": "p-13", "name": "Aisha Rahman", "email": "aisha@quillon.example", "title": "Partner", "company_id": "c-07", "city": "London", "is_me": false},
+    {"person_id": "p-14", "name": "Ben Whitfield", "email": "ben@ashbycloud.example", "title": "Account Manager", "company_id": "c-08", "city": "Dublin", "is_me": false},
+    {"person_id": "p-15", "name": "Nora Fitzgerald", "email": "nora@brightwater.example", "title": "Clinical Data Lead", "company_id": "c-04", "city": "Leeds", "is_me": false}
+  ]
+}

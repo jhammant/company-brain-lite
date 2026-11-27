@@ -1,0 +1,105 @@
+// wiki.taxi: a fourth source, the wiki. Pages an LLM writes about a person or a company, each citing what it
+// read. The pages are markdown files; feeds/wiki.py reads the folder, keeps a search index, and serves them.
+// Orbital never opens a file. It asks the wiki service, and joins what comes back to the other three sources:
+//
+//   EmailAddress   a person page carries the person's address, the same type as in the CRM and the calendar
+//   CompanyId      a company page carries the CRM's id for the company
+//
+// So a search hit can be followed straight to the person's meetings and promises, and a person from the CRM
+// straight to their page. Nothing here says "the wiki links to the CRM"; the shared types do that.
+//
+// The same two rules as model.taxi: the join key sits at the top level of a row, and a root list needs a filter
+// you give (WikiKindFilter, WikiQuery). Inside a row, project the HOP models PersonWiki and CompanyWiki.
+import taxi.http.HttpService
+import taxi.http.HttpOperation
+
+namespace brain {
+
+   type WikiPageId      inherits String    // person/priya-natarajan, company/halden-freight
+   type WikiTitle       inherits String
+   type WikiKind        inherits String    // person | company | theme
+   type WikiLede        inherits String    // the page's first paragraph
+   type WikiGeneratedOn inherits IsoDate   // the day the page was last written
+   type WikiModel       inherits String    // what wrote it
+   type WikiSourceCount inherits Int       // how many sources the page cites
+   type WikiText        inherits String    // the whole page, as markdown
+   type WikiSnippet     inherits String    // the words around a search match
+   type WikiScore       inherits Decimal   // higher is a better match
+
+   // ---- filters you give in a query (no row carries them) ----------------------------------------------------
+   type WikiKindFilter  inherits String    // person | company | theme | all
+   type WikiQuery       inherits String    // words to look for in page titles and text
+
+   // One page's details. email is set on a person page, companyId on a company page.
+   closed model WikiPage {
+      id          : WikiPageId      by jsonPath("$.page_id")
+      title       : WikiTitle       by jsonPath("$.title")
+      kind        : WikiKind        by jsonPath("$.kind")
+      lede        : WikiLede        by jsonPath("$.lede")
+      generatedOn : WikiGeneratedOn by jsonPath("$.generated_on")
+      model       : WikiModel       by jsonPath("$.model")
+      sourceCount : WikiSourceCount by jsonPath("$.source_count")
+      email       : EmailAddress?   by jsonPath("$.email")
+      companyId   : CompanyId?      by jsonPath("$.company_id")
+   }
+
+   // A search hit. It carries the same join keys as the page, so a hit joins like a page does.
+   closed model WikiHit {
+      id        : WikiPageId    by jsonPath("$.page_id")
+      title     : WikiTitle     by jsonPath("$.title")
+      kind      : WikiKind      by jsonPath("$.kind")
+      snippet   : WikiSnippet   by jsonPath("$.snippet")
+      score     : WikiScore     by jsonPath("$.score")
+      email     : EmailAddress? by jsonPath("$.email")
+      companyId : CompanyId?    by jsonPath("$.company_id")
+   }
+
+   // Hop model: the page about one person. Reached only from an EmailAddress.
+   closed model PersonWiki {
+      id          : WikiPageId      by jsonPath("$.page_id")
+      title       : WikiTitle       by jsonPath("$.title")
+      lede        : WikiLede        by jsonPath("$.lede")
+      generatedOn : WikiGeneratedOn by jsonPath("$.generated_on")
+      sourceCount : WikiSourceCount by jsonPath("$.source_count")
+   }
+
+   // Hop model: the page about one company. Reached only from a CompanyId.
+   closed model CompanyWiki {
+      id          : WikiPageId      by jsonPath("$.page_id")
+      title       : WikiTitle       by jsonPath("$.title")
+      lede        : WikiLede        by jsonPath("$.lede")
+      generatedOn : WikiGeneratedOn by jsonPath("$.generated_on")
+      sourceCount : WikiSourceCount by jsonPath("$.source_count")
+   }
+
+   // The whole page. Reached only from a WikiPageId, so nobody gets every page's text by accident.
+   closed model WikiPageText {
+      id    : WikiPageId by jsonPath("$.page_id")
+      title : WikiTitle  by jsonPath("$.title")
+      text  : WikiText   by jsonPath("$.text")
+   }
+
+   @HttpService(baseUrl = "http://feeds:8790/wiki")
+   service WikiApi {
+      // Root lists. given { brain.WikiKindFilter = 'company' } find { brain.WikiPage[] }
+      @HttpOperation(method = "GET", url = "/pages?kind={kind}")
+      operation wikiPages( @PathVariable("kind") kind : WikiKindFilter ) : WikiPage[]
+
+      // given { brain.WikiQuery = 'antwerp hub' } find { brain.WikiHit[] }
+      @HttpOperation(method = "GET", url = "/search?q={q}")
+      operation searchWiki( @PathVariable("q") q : WikiQuery ) : WikiHit[]
+
+      // Keyed lookups: the hops other sources use to reach a page.
+      @HttpOperation(method = "GET", url = "/pages/by-id?id={id}")
+      operation wikiPageById( @PathVariable("id") id : WikiPageId ) : WikiPage( WikiPageId == id )
+
+      @HttpOperation(method = "GET", url = "/pages/for-person?email={email}")
+      operation wikiForPerson( @PathVariable("email") email : EmailAddress ) : PersonWiki
+
+      @HttpOperation(method = "GET", url = "/pages/for-company?id={id}")
+      operation wikiForCompany( @PathVariable("id") id : CompanyId ) : CompanyWiki
+
+      @HttpOperation(method = "GET", url = "/text?id={id}")
+      operation wikiText( @PathVariable("id") id : WikiPageId ) : WikiPageText
+   }
+}

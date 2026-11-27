@@ -1,0 +1,103 @@
+# company-brain-lite: Orbital + its Postgres + the demo feeds + a small MCP bridge for Claude.
+#
+#   docker compose up -d        # first start pulls about 1 GB and takes a minute or two
+#   make smoke                  # ask one joined question through the MCP bridge
+#   docker compose down         # stop; add -v to also drop Orbital's database volume
+#
+# Everything is published on 127.0.0.1 only. Orbital runs with sign-in OFF here, so do not publish it on a
+# network address or put it behind a tunnel. To reach the brain from claude.ai, tunnel the MCP bridge with a
+# path token instead (GUIDE.md, "Remote connector").
+#
+# Memory: Orbital about 1.5 GB, Postgres about 0.5 GB, the two Python services a few tens of MB.
+name: company-brain-lite
+
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: orbital
+      POSTGRES_USER: orbital
+      # Orbital's own database (its settings and query history), on a private network. Set
+      # ORBITAL_DB_PASSWORD in a .env file to change it.
+      POSTGRES_PASSWORD: ${ORBITAL_DB_PASSWORD:-orbital-local}
+    volumes:
+      - orbital-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orbital -d orbital"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 512m
+    restart: unless-stopped
+
+  orbital:
+    # Pinned: the build the author runs. Newer tags should work; change it here if you want one.
+    image: orbitalhq/orbital:next-3063783356
+    environment:
+      JAVA_OPTS: "-XX:MaxRAMPercentage=70.0 -Dchronicle.analytics.disable=true"
+      OPTIONS: >-
+        --orbital.security.open-idp.enabled=false
+        --orbital.toggles.mcp-server-enabled=true
+        --vyne.app.data.path=/opt/service/config
+        --vyne.db.host=db
+        --vyne.db.username=orbital
+        --vyne.db.password=${ORBITAL_DB_PASSWORD:-orbital-local}
+        --vyne.workspace.config-file=/opt/service/workspace/workspace.conf
+        --vyne.analytics.persistResults=false
+        --vyne.analytics.persistRemoteCallResponses=false
+    volumes:
+      - ./orbital/workspace.conf:/opt/service/workspace/workspace.conf:ro
+      - ./taxi:/opt/service/workspace/company-brain:ro
+    ports:
+      - "127.0.0.1:${ORBITAL_PORT:-9022}:9022"
+    depends_on:
+      db:
+        condition: service_healthy
+      feeds:
+        condition: service_healthy
+    mem_limit: 1536m
+    restart: unless-stopped
+
+  feeds:
+    image: python:3.12-slim
+    command: ["python", "/app/feeds.py"]
+    environment:
+      DEMO_TZ: ${DEMO_TZ:-Europe/London}
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./feeds:/app:ro
+    read_only: true
+    user: "65534:65534"
+    # Not published: only Orbital calls the feeds. `docker compose logs -f feeds` shows each call.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8790/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    mem_limit: 128m
+    restart: unless-stopped
+
+  mcp:
+    image: python:3.12-slim
+    command: ["python", "/app/mcp/taxiql_mcp.py"]
+    environment:
+      ORBITAL_URL: http://orbital:9022
+      TAXI_DIR: /app/taxi
+      MCP_PATH_TOKEN: ${MCP_PATH_TOKEN:-}
+      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./mcp:/app/mcp:ro
+      - ./taxi:/app/taxi:ro
+    read_only: true
+    user: "65534:65534"
+    ports:
+      - "127.0.0.1:${MCP_PORT:-9024}:9024"
+    depends_on: [orbital]
+    mem_limit: 128m
+    restart: unless-stopped
+
+volumes:
+  orbital-db:
