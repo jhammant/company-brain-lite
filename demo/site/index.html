@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Company brain | Fernwood Analytics</title>
+<style>
+:root {
+  --paper: #f4f7fa; --surface: #fff; --ink: #192e43; --quiet: #475e70;
+  --line: #c4d2de; --blue: #245c91; --wash: #e6eff7; --green: #08624e;
+  --trace: #edf6f2; --edge: #91b9ab; --error: #a02d26;
+  color-scheme: light dark; font: 100%/1.55 "Work Sans", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #17222e; --surface: #1e2d39; --ink: #edf3fa; --quiet: #b3c6d5;
+    --line: #455969; --blue: #9dcbff; --wash: #263c50; --green: #9bddc5;
+    --trace: #1c3534; --edge: #4f8373; --error: #ffada4;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); }
+main, nav, footer { width: min(1250px, 92%); margin-inline: auto; }
+nav, footer, .tools, .section-head, .answer-head, .trace-row { display: flex; align-items: center; gap: 1rem; }
+nav, footer { justify-content: space-between; padding: 1rem 0; }
+nav { font-size: .92rem; border-bottom: 1px solid var(--line); }
+nav a, footer a { color: var(--quiet); }
+.brand { font-weight: 700; letter-spacing: -.025em; }
+.brand b { display: inline-block; color: var(--green); margin-right: .45em; }
+.nav-links { display: flex; gap: 1.2rem; }
+a { color: var(--blue); text-underline-offset: 3px; }
+button { cursor: pointer; color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: .4rem; font: inherit; padding: .4rem .9rem; }
+button:hover:enabled { border-color: var(--blue); }
+button:disabled { cursor: wait; opacity: .65; }
+button:focus-visible, a:focus-visible, textarea:focus-visible, [tabindex="0"]:focus-visible {
+  outline: 3px solid var(--blue); outline-offset: 3px;
+}
+h1, h2, h3, h4, p { margin: 0; }
+h1 { font-size: clamp(2.7rem, 5.7vw, 5rem); letter-spacing: -.066em; line-height: 1.03; }
+h2 { font-size: clamp(1.65rem, 3vw, 2.35rem); letter-spacing: -.045em; line-height: 1.2; }
+h3 { font-size: 1.18rem; letter-spacing: -.02em; line-height: 1.35; }
+.hero { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 4%;
+  padding: clamp(2rem, 5vw, 4.5rem) 0; }
+.hero p { max-width: 49ch; margin: 1rem 0; color: var(--quiet); }
+.status { display: inline-flex; align-items: center; gap: .45rem; border: 1px solid var(--line);
+  border-radius: 2rem; font-size: .85rem; padding: .19rem .65rem; }
+.status::before { content: ""; width: .55em; height: .55em; border-radius: 50%; background: currentColor; }
+.status[data-state="up"] { color: var(--green); border-color: var(--edge); background: var(--trace); }
+.status[data-state="down"], .error { color: var(--error); }
+.diagram { width: 100%; height: auto; display: block; }
+.diagram text { fill: var(--ink); font-size: 15px; font-weight: 600; }
+.diagram .source { fill: var(--surface); stroke: var(--line); }
+.diagram .wire { fill: none; stroke: var(--blue); stroke-width: 1.8; }
+.diagram .hub { fill: var(--wash); stroke: var(--blue); stroke-width: 2; }
+.diagram .destination { fill: var(--trace); stroke: var(--edge); }
+#ask { border-top: 1px solid var(--line); padding-top: 1.6rem; }
+.section-head { flex-wrap: wrap; align-items: baseline; margin-bottom: 1.35rem; }
+.section-head p, .note, footer { color: var(--quiet); }
+.workspace { display: grid; grid-template-columns: minmax(15rem, 1fr) minmax(0, 2.2fr); gap: clamp(1rem, 3vw, 2.6rem); }
+#questions { list-style: none; padding: 0; margin: 0; }
+.question { width: 100%; text-align: left; padding: .85rem 1rem; background: transparent; border: 1px solid transparent;
+  border-left: 3px solid var(--line); border-radius: 0 .3rem .3rem 0; line-height: 1.4; }
+.question[aria-current="true"] { border-left-color: var(--blue); background: var(--wash); font-weight: 650; }
+.question small { display: block; font-size: .8rem; font-weight: 400; color: var(--quiet); margin-top: .35rem; }
+#work { min-width: 0; scroll-margin-top: 1rem; }
+.editor, .answer { border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); padding: 1.15rem; }
+.tools { flex-wrap: wrap; gap: .5rem; margin: 1rem 0 .65rem; }
+.tools label { margin-right: auto; font-weight: 650; }
+.primary { color: var(--surface); background: var(--blue); border-color: var(--blue); font-weight: 650; }
+button[aria-pressed="true"] { color: var(--blue); border-color: var(--blue); }
+code, pre, textarea, .path { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+textarea, pre { border-radius: .35rem; background: var(--paper); color: var(--ink); padding: .85rem; font-size: .87rem; }
+textarea { width: 100%; resize: vertical; line-height: 1.55; display: block; border: 1px solid var(--blue); tab-size: 3; }
+textarea:read-only { border-color: var(--line); }
+#message:not(:empty) { margin-top: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.trace { margin: 1rem 0; padding: 1.15rem; border: 1px solid var(--edge); border-left: .35rem solid var(--green);
+  border-radius: .55rem; background: var(--trace); }
+#summary { margin: .45rem 0; font-weight: 600; }
+.note { font-size: .9rem; }
+#calls:not(:empty) { margin-top: .8rem; max-height: 23rem; overflow: auto; scrollbar-gutter: stable; }
+.source-group { padding: .6rem 0; border-top: 1px solid var(--edge); }
+.source-group h4 { color: var(--green); }
+.source-group ol { padding-left: 2rem; margin: .3rem 0 0; font-variant-numeric: tabular-nums; }
+.source-group li::marker { color: var(--quiet); font-size: .8rem; }
+.trace-row { gap: .65rem; align-items: baseline; justify-content: space-between; padding: .2rem 0; }
+.path { overflow-wrap: anywhere; font-size: .82rem; }
+.metrics { flex-shrink: 0; font-size: .8rem; color: var(--quiet); }
+.answer-head { justify-content: space-between; }
+#answer, #raw { margin: .8rem 0 0; }
+#answer, #raw, pre { overflow: auto; }
+table { border-collapse: collapse; font-size: .88rem; width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .65rem; border-bottom: 1px solid var(--line); }
+th { background: var(--wash); }
+dl { display: grid; grid-template-columns: minmax(5rem, auto) minmax(0, 1fr); gap: .25rem .85rem; margin: 0; }
+dt { font-weight: 650; }
+dd { margin: 0; }
+.records { margin: 0; padding-left: 1.5rem; }
+.records > li { padding: .5rem .25rem; border-bottom: 1px solid var(--line); }
+dd, dt, td, th { overflow-wrap: anywhere; white-space: pre-wrap; }
+.more { margin-top: .6rem; }
+.extras { display: grid; grid-template-columns: 1fr 1fr; gap: 4%; border-top: 1px solid var(--line);
+  margin-top: 2.5rem; padding: 2rem 0; }
+.app-card { display: block; padding: .75rem 1rem; margin: .7rem 0; border: 1px solid var(--line); background: var(--surface);
+  border-radius: .45rem; text-decoration: none; }
+.app-card strong { text-decoration: underline; text-underline-offset: 3px; }
+.app-card span { display: block; color: var(--quiet); font-size: .9rem; }
+.extras section { min-width: 0; }
+.extras pre { background: var(--surface); border: 1px solid var(--line); line-height: 1.7; }
+footer { border-top: 1px solid var(--line); font-size: .88rem; }
+@media (max-width: 720px) {
+  .hero, .workspace, .extras { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .diagram { max-width: 31rem; }
+  #questions { max-height: 15rem; overflow-y: auto; }
+  .trace-row { flex-wrap: wrap; gap: .1rem .5rem; }
+  .question { padding: .6rem .8rem; }
+  dd dl { display: block; padding-left: .5rem; border-left: 1px solid var(--line); }
+}
+@media (max-width: 390px) {
+  .nav-links a:first-child { display: none; }
+  .tools { gap: .3rem; }
+  .tools button { padding: .4rem .55rem; }
+}
+</style>
+</head>
+<body>
+<nav aria-label="On this page">
+  <span class="brand"><b aria-hidden="true">⑂</b>Fernwood Analytics</span>
+  <span class="nav-links"><a href="#apps">The apps</a><a href="#setup">Run it yourself</a></span>
+</nav>
+<main>
+  <header class="hero">
+    <div>
+      <h1>Inside the<br>company brain</h1>
+      <p>Ask about a meeting, a person or a promise. See how Orbital joins the calendar, CRM, notes and wiki to answer. Every app uses the same model. All the data is made up.</p>
+      <span id="status" class="status" role="status">Checking Orbital</span>
+    </div>
+    <svg class="diagram" viewBox="0 0 470 190" role="img" aria-labelledby="diagram-title">
+      <title id="diagram-title">Calendar, CRM, notes and wiki flow into Orbital. Claude and the apps use its joined answers.</title>
+      <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1L7 4L1 7" class="wire"/></marker></defs>
+      <g class="wire" marker-end="url(#arrow)">
+        <path d="M113 25 C168 25 150 80 198 80"/><path d="M113 71 C155 71 165 90 198 90"/>
+        <path d="M113 117 C155 117 165 100 198 100"/><path d="M113 163 C168 163 150 110 198 110"/>
+        <path d="M299 88 C332 88 335 59 365 59"/><path d="M299 102 C332 102 335 131 365 131"/>
+      </g>
+      <g class="source">
+        <rect x="4" y="8" width="109" height="34" rx="6"/><rect x="4" y="54" width="109" height="34" rx="6"/>
+        <rect x="4" y="100" width="109" height="34" rx="6"/><rect x="4" y="146" width="109" height="34" rx="6"/>
+      </g>
+      <rect class="hub" x="201" y="61" width="98" height="68" rx="22"/>
+      <g class="destination"><rect x="368" y="41" width="97" height="36" rx="6"/><rect x="368" y="113" width="97" height="36" rx="6"/></g>
+      <g text-anchor="middle" dominant-baseline="central">
+        <text x="58" y="25">Calendar</text><text x="58" y="71">CRM</text>
+        <text x="58" y="117">Notes</text><text x="58" y="163">Wiki</text>
+        <text x="250" y="95">Orbital</text><text x="416" y="59">Claude</text><text x="416" y="131">Apps</text>
+      </g>
+    </svg>
+  </header>
+
+  <section id="ask" aria-labelledby="ask-title">
+    <div class="section-head"><h2 id="ask-title">Ask the brain</h2><p>Choose a question to run its TaxiQL.</p></div>
+    <div class="workspace">
+      <ul id="questions" aria-label="Questions"></ul>
+      <div id="work">
+        <div class="editor">
+          <h3 id="title">Choose a question</h3>
+          <div class="tools">
+            <label for="query">TaxiQL</label>
+            <button id="edit" aria-pressed="false" disabled>Edit</button><button id="reset" disabled>Reset</button>
+            <button class="primary" id="run" disabled>Run</button>
+          </div>
+          <textarea id="query" rows="7" spellcheck="false" readonly></textarea>
+          <p id="message" role="status"></p>
+        </div>
+        <section class="trace" aria-labelledby="trace-heading">
+          <h3 id="trace-heading">How Orbital answered</h3>
+          <p id="summary">Run a question to see the source calls.</p>
+          <p class="note">Orbital follows shared types, such as a person’s email address, from one source to the next. No app wrote join code.</p>
+          <div id="calls" role="region" aria-label="Source calls in query order" tabindex="0"></div>
+        </section>
+        <section class="answer" aria-labelledby="answer-heading">
+          <div class="answer-head"><h3 id="answer-heading">Joined answer</h3><button id="raw-toggle" aria-pressed="false" disabled>Raw JSON</button></div>
+          <div id="answer"></div><pre id="raw" hidden></pre>
+        </section>
+      </div>
+    </div>
+  </section>
+  <div class="extras">
+    <section id="apps"><h2>The apps</h2>
+      <a class="app-card" href="/today"><strong>Today</strong><span>See today’s meetings, who is coming and what you owe them.</span></a>
+      <a class="app-card" href="/who"><strong>Who is this?</strong><span>Look up a person, their company, meetings and open promises.</span></a>
+    </section>
+    <section id="setup"><h2>Run it yourself</h2>
+      <pre><code>git clone https://github.com/jhammant/company-brain-lite
+cd company-brain-lite</code></pre>
+      <p>Choose how to run the brain.</p>
+      <pre><code>make demo-site  # Open this page at the local URL it prints.
+make demo       # Start the brain for Claude.</code></pre>
+      <p>Connect Claude Code to your local brain.</p>
+      <pre><code>claude mcp add --transport http company-brain http://localhost:9024/mcp</code></pre>
+    </section>
+  </div>
+</main>
+<footer><span>Made-up data. MIT licence.</span><a href="https://orbitalhq.com">Orbital</a></footer>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const query = byId("query");
+const controls = ["run", "edit", "reset"].map(byId);
+let selected, result, running = false;
+
+function element(tag, text, className) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+
+function message(text, error = false) {
+  byId("message").textContent = text;
+  byId("message").classList.toggle("error", error);
+}
+
+function setEditing(on) {
+  query.readOnly = !on;
+  byId("edit").setAttribute("aria-pressed", String(on));
+}
+
+function clearOutput() {
+  result = undefined;
+  byId("raw-toggle").disabled = true;
+  byId("raw-toggle").setAttribute("aria-pressed", "false");
+  byId("raw").hidden = true;
+  byId("raw").replaceChildren();
+  byId("answer").hidden = false;
+  byId("answer").replaceChildren();
+  byId("calls").replaceChildren();
+  byId("summary").textContent = "Run a question to see the source calls.";
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function renderValue(value, nested = false) {
+  if (Array.isArray(value)) {
+    if (!value.length) return element("span", "No rows");
+    const flat = !nested && value.every(row => isRecord(row) && Object.keys(row).length &&
+      Object.values(row).every(v => v === null || typeof v !== "object"));
+    const block = element("div");
+    const list = flat ? element("table") : element("ol", undefined, "records");
+    block.append(list);
+    let keys, body;
+    if (flat) {
+      keys = [...new Set(value.flatMap(row => Object.keys(row)))];
+      const header = list.createTHead().insertRow();
+      keys.forEach(k => header.append(element("th", k)));
+      body = list.createTBody();
+    }
+    let shown = 0;
+    const more = element("button", undefined, "more");
+    function next() {
+      const end = Math.min(shown + 8, value.length);
+      while (shown < end) {
+        const row = value[shown++];
+        if (flat) {
+          const tr = body.insertRow();
+          keys.forEach(k => tr.append(element("td", Object.prototype.hasOwnProperty.call(row, k) ? String(row[k]) : "")));
+        } else {
+          const li = element("li");
+          li.append(renderValue(row, true));
+          list.append(li);
+        }
+      }
+      more.hidden = end === value.length;
+      more.textContent = "Show more (" + (value.length - end) + " left)";
+    }
+    more.addEventListener("click", next);
+    block.append(more);
+    next();
+    return block;
+  }
+  if (isRecord(value)) {
+    if (!Object.keys(value).length) return element("span", "No fields");
+    const list = element("dl");
+    for (const [key, child] of Object.entries(value)) {
+      const dd = element("dd");
+      dd.append(renderValue(child, true));
+      list.append(element("dt", key), dd);
+    }
+    return list;
+  }
+  return element("span", String(value));
+}
+
+function count(n, noun) {
+  return n + " " + noun + (n === 1 ? "" : "s");
+}
+
+function renderTrace(calls, ms) {
+  const groups = new Map();
+  calls.forEach((call, i) => {
+    if (!groups.has(call.source)) groups.set(call.source, []);
+    groups.get(call.source).push({call, order: i + 1});
+  });
+  const total = calls.length === 500 ? "Showing the most recent 500 calls" : "Orbital made " + count(calls.length, "call");
+  byId("summary").textContent = total + " to " + count(groups.size, "source") + " in " + ms + " ms.";
+  const names = {crm: "CRM", calendar: "Calendar", notes: "Notes", wiki: "Wiki"};
+  for (const [source, entries] of groups) {
+    const group = element("section", undefined, "source-group");
+    group.dataset.source = source;
+    group.append(element("h4", names[source] + " (" + entries.length + ")"));
+    const list = element("ol");
+    for (const {call, order} of entries) {
+      const li = element("li");
+      li.value = order;
+      const row = element("div", undefined, "trace-row");
+      const detail = count(call.rows, "row") + " · " + call.ms + " ms" + (call.status === 200 ? "" : " · HTTP " + call.status);
+      row.append(element("span", call.method + " " + call.path, "path"), element("span", detail, "metrics"));
+      li.append(row);
+      list.append(li);
+    }
+    group.append(list);
+    byId("calls").append(group);
+  }
+}
+
+async function run() {
+  if (running || !selected) return;
+  running = true;
+  clearOutput();
+  const wasEditing = !query.readOnly;
+  query.readOnly = true;
+  const buttons = [...controls, ...document.querySelectorAll(".question")];
+  buttons.forEach(button => button.disabled = true);
+  message("Waiting for Orbital…");
+  try {
+    const response = await fetch("/api/ask", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({taxiql: query.value})});
+    if (response.status === 429) throw new Error("You have run 20 queries in a minute. Try again in a minute.");
+    if (response.status === 503) throw new Error("Orbital is busy. Try again shortly.");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "The query failed. Try again shortly.");
+    result = data.result;
+    renderTrace(data.calls, data.ms);
+    byId("answer").append(renderValue(result));
+    byId("raw-toggle").disabled = false;
+    message("Answer received.");
+  } catch (error) {
+    message(error.message, true);
+  } finally {
+    running = false;
+    setEditing(wasEditing);
+    buttons.forEach(button => button.disabled = false);
+  }
+}
+
+function select(question, button) {
+  selected = question;
+  document.querySelectorAll(".question").forEach(b => b.removeAttribute("aria-current"));
+  button.setAttribute("aria-current", "true");
+  byId("title").textContent = question.title;
+  query.value = question.taxiql;
+  query.rows = Math.min(14, Math.max(3, question.taxiql.split("\n").length));
+  setEditing(false);
+  controls.forEach(b => b.disabled = false);
+  clearOutput();
+}
+
+byId("edit").addEventListener("click", () => {
+  setEditing(query.readOnly);
+  if (!query.readOnly) query.focus();
+});
+query.addEventListener("input", () => { clearOutput(); message(""); });
+byId("reset").addEventListener("click", () => {
+  select(selected, document.querySelector('.question[aria-current="true"]'));
+  message("Original query restored.");
+});
+byId("run").addEventListener("click", run);
+byId("raw-toggle").addEventListener("click", event => {
+  const raw = byId("raw");
+  raw.hidden = !raw.hidden;
+  byId("answer").hidden = !raw.hidden;
+  raw.textContent = raw.hidden ? "" : JSON.stringify(result, null, 2);
+  event.currentTarget.setAttribute("aria-pressed", String(!raw.hidden));
+});
+
+async function checkStatus() {
+  const pill = byId("status");
+  try {
+    const response = await fetch("/api/status");
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    pill.dataset.state = data.orbital;
+    pill.textContent = data.orbital === "up" ? "Orbital: answering" : "Orbital: unavailable";
+  } catch {
+    pill.dataset.state = "unknown";
+    pill.textContent = "Orbital: status unavailable";
+  } finally {
+    setTimeout(checkStatus, 30000);
+  }
+}
+
+async function loadQuestions() {
+  try {
+    const response = await fetch("/api/questions");
+    if (!response.ok) throw new Error();
+    const questions = await response.json();
+    questions.forEach((q, index) => {
+      const li = element("li");
+      const button = element("button", q.title, "question");
+      if (q.subtitle) button.append(element("small", q.subtitle.replaceAll("->", "→")));
+      button.addEventListener("click", () => {
+        select(q, button);
+        if (matchMedia("(max-width: 720px)").matches) byId("work").scrollIntoView();
+        run();
+      });
+      li.append(button);
+      byId("questions").append(li);
+      if (index === 0) select(q, button);
+    });
+  } catch {
+    message("The questions could not load. Refresh the page to try again.", true);
+  }
+}
+
+checkStatus();
+loadQuestions();
+</script>
+</body>
+</html>

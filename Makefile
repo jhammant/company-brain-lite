@@ -28,3 +28,13 @@ down:
 
 clean: ## stop and drop Orbital's database volume too
 	docker compose down -v
+
+DEMO_COMPOSE = docker compose -f docker-compose.yml -f demo/compose.demo.yml
+
+.PHONY: demo-site demo-site-down
+demo-site: ## start the browser demo and wait for Orbital to answer
+	$(DEMO_COMPOSE) up -d --wait --wait-timeout 300
+	@address="$$($(DEMO_COMPOSE) port demo 9030)" && python3 scripts/wait_demo.py "http://$$address"
+
+demo-site-down:
+	$(DEMO_COMPOSE) down

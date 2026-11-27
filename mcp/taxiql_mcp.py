@@ -24,6 +24,7 @@ Environment:
 It also serves POST /taxiql (TaxiQL in the body, JSON out) for the example apps' local "direct" mode.
 Read-only by design: the Taxi model has no write operations, so there is nothing for a query to change.
 """
+import http.client
 import json
 import os
 import sys
@@ -44,6 +45,7 @@ EXTRA_ORIGINS = {o.strip() for o in os.environ.get("MCP_ALLOWED_ORIGINS", "").sp
 SERVER_INFO = {"name": "company-brain", "title": "Company brain (Orbital)", "version": "0.1.0"}
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_RESULT_CHARS = 60_000
+MAX_ORBITAL_BYTES = 2 * 1024 * 1024
 
 INSTRUCTIONS = (
     "This server answers questions about a company's people, companies, meetings, commitments and notes. "
@@ -141,30 +143,50 @@ class QueryError(Exception):
     pass
 
 
-def run_taxiql(query):
+class InvalidQuery(QueryError):
+    """A query error the caller can correct."""
+
+
+def run_taxiql(query, *, allow_empty=True):
     """POST a TaxiQL query to Orbital; return the parsed JSON result or raise QueryError with Orbital's text."""
     query = (query or "").strip()
     if not query:
-        raise QueryError("empty query")
+        raise InvalidQuery("empty query")
     req = urllib.request.Request(
         f"{ORBITAL_URL}/api/taxiql?resultMode=RAW", data=query.encode(), method="POST",
         headers={"Content-Type": "application/taxiql", "Accept": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
-            text = r.read().decode()
-    except urllib.error.HTTPError as e:
-        with e:
-            body = e.read().decode(errors="replace")
         try:
-            body = json.loads(body).get("message") or body
-        except (ValueError, AttributeError):
+            response = urllib.request.urlopen(req, timeout=120)
+        except urllib.error.HTTPError as e:
+            response = e
+        with response:
+            status = response.getcode()
+            data = response.read(MAX_ORBITAL_BYTES + 1)
+    except (OSError, http.client.HTTPException) as e:
+        reason = getattr(e, "reason", e)
+        raise QueryError(f"Orbital is not reachable at {ORBITAL_URL}: {reason}") from e
+    if len(data) > MAX_ORBITAL_BYTES:
+        raise QueryError(f"Orbital's response exceeds the {MAX_ORBITAL_BYTES}-byte size limit")
+    if status >= 300:
+        body = data.decode(errors="replace")
+        try:
+            message = json.loads(body).get("message")
+            if isinstance(message, str) and message:
+                body = message
+        except (ValueError, AttributeError, RecursionError):
             pass
-        raise QueryError(f"Orbital answered {e.code}: {body[:4000]}")
-    except urllib.error.URLError as e:
-        raise QueryError(f"Orbital is not reachable at {ORBITAL_URL}: {e.reason}")
+        error = InvalidQuery if 400 <= status < 500 else QueryError
+        raise error(f"Orbital answered {status}: {body[:4000]}")
     try:
-        return json.loads(text) if text.strip() else []
-    except ValueError:
+        text = data.decode()
+    except UnicodeDecodeError as e:
+        raise QueryError("Orbital returned something that is not UTF-8 JSON") from e
+    try:
+        if allow_empty and not text.strip():
+            return []  # The MCP tool treats an empty reply as an empty result.
+        return json.loads(text)
+    except (ValueError, RecursionError):
         raise QueryError(f"Orbital returned something that is not JSON: {text[:500]}")
 
 
@@ -300,9 +322,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(202) if result is None else self._send(200, result)
         if path == f"{BASE}/taxiql":
             try:
-                return self._send(200, run_taxiql(self._body().decode()))
-            except QueryError as e:
+                return self._send(200, run_taxiql(self._body().decode(), allow_empty=False))
+            except InvalidQuery as e:
                 return self._send(400, {"error": str(e)})
+            except QueryError:
+                return self._send(502, {"error": "Orbital is not answering right now."})
         self._send(404, {"error": "not found"})
 
     def log_message(self, fmt, *args):

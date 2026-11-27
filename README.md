@@ -73,6 +73,23 @@ Then:
 
 Port 9022 or 9024 already in use? `make demo ORBITAL_PORT=9122 MCP_PORT=9124`.
 
+## Click-through demo
+
+Run `make demo-site` and open the local URL it prints. Choose one of eight questions to see its TaxiQL,
+the joined answer and the calls Orbital made to each source. You can edit the query or try the Today and
+Who is this? apps in the same browser. All the data is made up. Visitors only need a browser.
+
+The demo runs one query at a time and shows up to 500 feed calls from that time window. Use a single demo
+server with its own stack so queries from other MCP clients do not appear in a visitor's trace.
+
+`scripts/check_demo.py` checks the page, questions, traces and apps against the running stack with Playwright.
+It uses `http://localhost:9030` by default. Set `DEMO_URL` to change it. Stop the stack with `make demo-site-down`.
+
+Only the demo service should be exposed publicly. Set `TRUST_PROXY` to the number of trusted proxies that append
+addresses to `X-Forwarded-For`. The default is zero. With one trusted proxy, the demo also uses its forwarded
+scheme and host to check the browser origin. Analytics is off by default. To enable it, set `ANALYTICS_SCRIPT` to
+the script URL and `ANALYTICS_HOSTS` to the script and collection origins, separated by spaces or commas.
+
 ## Connect Claude
 
 The MCP server is at `http://localhost:9024/mcp`. In Claude Code:

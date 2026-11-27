@@ -13,7 +13,10 @@ request, so "today" always has meetings in it. Every request is logged on one li
 import json
 import os
 import sys
-from datetime import date, datetime, timedelta, timezone
+import threading
+import time
+from collections import deque
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -26,6 +29,24 @@ HOST = os.environ.get("FEEDS_HOST", "0.0.0.0")
 
 CALENDAR_WINDOWS = ("today", "tomorrow", "next-7-days", "last-30-days", "all")
 DUE_WINDOWS = ("open", "overdue", "next-7-days", "done", "all")
+
+
+class CallLog:
+    def __init__(self, capacity=500):
+        self.calls = deque(maxlen=capacity)
+        self.lock = threading.Lock()
+
+    def record(self, source, method, path, rows, ms, status):
+        with self.lock:
+            self.calls.append({"time": time.time_ns() // 1_000_000, "source": source,
+                               "method": method, "path": path, "rows": rows, "ms": ms, "status": status})
+
+    def since(self, timestamp):
+        with self.lock:
+            return [call for call in self.calls if call["time"] >= timestamp]
+
+
+CALLS = CallLog()
 
 
 class BadRequest(Exception):
@@ -241,6 +262,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, status, body):
         data = json.dumps(body).encode()
+        if self.source in ("crm", "calendar", "notes", "wiki"):
+            # Record before sending. Orbital can complete as soon as it receives this response.
+            rows = 0
+            if 200 <= status < 300:
+                rows = len(body) if isinstance(body, list) else 1
+            CALLS.record(self.source, self.command, self.path, rows,
+                         (time.monotonic_ns() - self.started) // 1_000_000, status)
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
@@ -248,9 +276,17 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        self.started = time.monotonic_ns()
         url = urlparse(self.path)
+        self.source = url.path.strip("/").split("/", 1)[0]
         if url.path == "/health":
             return self._send(200, {"ok": True})
+        if url.path == "/_calls":
+            try:
+                since = int(parse_qs(url.query, keep_blank_values=True).get("since", ["0"])[0])
+            except ValueError:
+                return self._send(400, {"error": "since must be an epoch time in milliseconds"})
+            return self._send(200, CALLS.since(since))
         wiki_route = wiki.ROUTES.get(url.path.rstrip("/"))
         if wiki_route:
             param, method = wiki_route

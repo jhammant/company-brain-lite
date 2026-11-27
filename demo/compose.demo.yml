@@ -1,0 +1,33 @@
+# Use with docker-compose.yml from the repo root (make demo-site).
+services:
+  orbital:
+    cpus: "2.0"
+
+  demo:
+    image: python:3.12-slim
+    command: ["python", "/app/demo/server.py"]
+    environment:
+      MCP_URL: "http://mcp:9024${MCP_PATH_TOKEN:+/}${MCP_PATH_TOKEN:-}"
+      FEEDS_URL: http://feeds:8790
+      # Number of trusted proxies in front of the demo. Zero uses the socket address.
+      TRUST_PROXY: "${TRUST_PROXY:-0}"
+      ANALYTICS_SCRIPT: "${ANALYTICS_SCRIPT:-}"
+      ANALYTICS_HOSTS: "${ANALYTICS_HOSTS:-}"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./demo:/app/demo:ro
+      - ./apps:/app/apps:ro
+      - ./queries:/app/queries:ro
+    read_only: true
+    user: "65534:65534"
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-9030}:9030"
+    mem_limit: 96m
+    depends_on: [mcp]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9030/health', timeout=4)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped

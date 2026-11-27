@@ -2,14 +2,18 @@
 
     python3 -m unittest discover -s tests
 """
+import http.client
+import io
 import json
 import sys
 import threading
 import unittest
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "feeds"))
@@ -126,13 +130,61 @@ class FeedsHttpTest(unittest.TestCase):
         self.assertEqual(self.get("/crm/companies/by-id?id=c-99")[0], 404)
         self.assertEqual(self.get("/nope")[0], 404)
 
+    def test_calls_capture_source_fields_and_exclude_housekeeping(self):
+        paths = ["/calendar/meetings?window=today", "/crm/people?q=absent",
+                 "/wiki/pages/by-id?id=person/priya-natarajan", "/notes/commitments?window=invalid"]
+        with patch.object(feeds, "CALLS", feeds.CallLog()):
+            self.get("/health")
+            responses = [self.get(path) for path in paths]
+            self.assertEqual(self.get("/_calls?since=invalid")[0], 400)
+            status, calls = self.get("/_calls?since=0")
+            self.assertEqual(self.get("/_calls")[1], calls)
+            cutoff = calls[-1]["time"]
+            self.assertEqual(self.get(f"/_calls?since={cutoff}")[1], [c for c in calls if c["time"] >= cutoff])
+            self.assertEqual(self.get(f"/_calls?since={cutoff + 1}")[1], [])
+
+        self.assertEqual(status, 200)
+        self.assertEqual([c["path"] for c in calls], paths)
+        self.assertEqual([c["source"] for c in calls], ["calendar", "crm", "wiki", "notes"])
+        self.assertEqual([c["status"] for c in calls], [200, 200, 200, 400])
+        self.assertEqual([c["rows"] for c in calls], [len(responses[0][1]), 0, 1, 0])
+        self.assertTrue(all(c["method"] == "GET" and c["ms"] >= 0 for c in calls))
+        self.assertEqual([c["time"] for c in calls], sorted(c["time"] for c in calls))
+
+
+class CallLogTest(unittest.TestCase):
+    def test_default_buffer_drops_oldest_and_keeps_500_calls(self):
+        log = feeds.CallLog()
+        for n in range(505):
+            log.record("wiki", "GET", f"/wiki/pages?id={n}", 1, 2, 200)
+
+        records = log.since(0)
+
+        self.assertEqual(len(records), 500)
+        self.assertEqual(records[0]["path"], "/wiki/pages?id=5")
+        self.assertEqual(records[-1]["path"], "/wiki/pages?id=504")
+
+    def test_concurrent_snapshots_are_ordered_and_bounded(self):
+        log = feeds.CallLog(20)
+
+        def record_and_read(n):
+            log.record("notes", "GET", f"/notes/notes?q={n}", 1, 1, 200)
+            return [call["time"] for call in log.since(0)]
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            snapshots = list(pool.map(record_and_read, range(80)))
+
+        self.assertTrue(all(0 < len(s) <= 20 and s == sorted(s) for s in snapshots))
+        self.assertEqual(len({c["path"] for c in log.since(0)}), 20)
+
 
 class FakeOrbital(BaseHTTPRequestHandler):
     def do_POST(self):
         query = self.rfile.read(int(self.headers["Content-Length"])).decode()
         ok = "find" in query
         body = json.dumps([{"name": "Priya"}] if ok else {"message": "Compilation error: expected find"}).encode()
-        self.send_response(200 if ok else 400)
+        status, body = getattr(self.server, "reply", (200 if ok else 400, body))
+        self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -147,7 +199,13 @@ class McpBridgeTest(unittest.TestCase):
     def setUpClass(cls):
         cls.orbital = ThreadingHTTPServer(("127.0.0.1", 0), FakeOrbital)
         threading.Thread(target=cls.orbital.serve_forever, daemon=True).start()
-        taxiql_mcp.ORBITAL_URL = f"http://127.0.0.1:{cls.orbital.server_address[1]}"
+        orbital_url = patch.object(taxiql_mcp, "ORBITAL_URL", f"http://127.0.0.1:{cls.orbital.server_port}")
+        orbital_url.start()
+        cls.addClassCleanup(orbital_url.stop)
+        cls.bridge = ThreadingHTTPServer(("127.0.0.1", 0), taxiql_mcp.Handler)
+        threading.Thread(target=cls.bridge.serve_forever, daemon=True).start()
+        cls.addClassCleanup(cls.bridge.server_close)
+        cls.addClassCleanup(cls.bridge.shutdown)
 
     @classmethod
     def tearDownClass(cls):
@@ -156,6 +214,76 @@ class McpBridgeTest(unittest.TestCase):
 
     def rpc(self, method, params=None, mid=1):
         return taxiql_mcp.handle_rpc({"jsonrpc": "2.0", "id": mid, "method": method, "params": params or {}})
+
+    def direct_query(self, query):
+        conn = http.client.HTTPConnection("127.0.0.1", self.bridge.server_port, timeout=5)
+        try:
+            conn.request("POST", f"{taxiql_mcp.BASE}/taxiql", query)
+            response = conn.getresponse()
+            return response.status, json.load(response)
+        finally:
+            conn.close()
+
+    def test_orbital_reads_are_bounded_before_decoding_even_for_errors(self):
+        for status in (200, 422, 503):
+            with self.subTest(status=status):
+                stream = io.BytesIO(b"\xff" * 1000)
+                stream.read = Mock(wraps=stream.read)
+                stream.getcode = lambda: status
+                error = urllib.error.HTTPError("http://orbital.example", status, "", {}, stream)
+                with patch.object(taxiql_mcp, "MAX_ORBITAL_BYTES", 100), patch.object(
+                        urllib.request, "urlopen", return_value=stream, side_effect=error if status >= 400 else None):
+                    with self.assertRaisesRegex(taxiql_mcp.QueryError, "size limit"):
+                        taxiql_mcp.run_taxiql("find { x }")
+
+                stream.read.assert_called_once_with(101)
+
+    def test_direct_route_accepts_exact_cap_and_hides_oversize_errors(self):
+        data = b'{"name":"Priya"}'
+        with patch.object(taxiql_mcp, "MAX_ORBITAL_BYTES", len(data)):
+            with patch.object(self.orbital, "reply", (200, data), create=True):
+                accepted = self.direct_query("find { x }")
+            with patch.object(self.orbital, "reply", (200, data + b" "), create=True):
+                rejected = self.direct_query("find { x }")
+
+        self.assertEqual(accepted, (200, {"name": "Priya"}))
+        self.assertEqual(rejected, (502, {"error": "Orbital is not answering right now."}))
+
+    def test_direct_route_preserves_orbital_client_error(self):
+        with patch.object(self.orbital, "reply", (422, b'{"message":"Unknown type brain.Persno"}'), create=True):
+            status, data = self.direct_query("typo")
+
+        self.assertEqual(status, 400)
+        self.assertEqual(data["error"], "Orbital answered 422: Unknown type brain.Persno")
+
+    def test_direct_route_hides_upstream_failures_while_tool_keeps_details(self):
+        for reply in ((503, b'{"message":"offline at private.example"}'), (200, b"private.example is down"),
+                      (200, b"\xffprivate.example")):
+            with self.subTest(reply=reply), patch.object(self.orbital, "reply", reply, create=True):
+                direct = self.direct_query("find { x }")
+                tool = taxiql_mcp.call_tool("company_brain_query", {"taxiql": "find { x }"})
+
+                self.assertEqual(direct, (502, {"error": "Orbital is not answering right now."}))
+                self.assertTrue(tool["isError"])
+                if reply[0] == 503:
+                    self.assertIn("private.example", tool["content"][0]["text"])
+
+    def test_direct_route_hides_connection_errors(self):
+        failure = urllib.error.URLError("cannot connect to private.example")
+        with patch.object(urllib.request, "urlopen", side_effect=failure):
+            direct = self.direct_query("find { x }")
+            tool = taxiql_mcp.call_tool("company_brain_query", {"taxiql": "find { x }"})
+
+        self.assertEqual(direct, (502, {"error": "Orbital is not answering right now."}))
+        self.assertIn(taxiql_mcp.ORBITAL_URL, tool["content"][0]["text"])
+
+    def test_empty_reply_preserves_tool_convention_and_fails_public_json_route(self):
+        with patch.object(self.orbital, "reply", (200, b"  "), create=True):
+            direct = self.direct_query("find { x }")
+            tool = taxiql_mcp.call_tool("company_brain_query", {"taxiql": "find { x }"})
+
+        self.assertEqual(direct, (502, {"error": "Orbital is not answering right now."}))
+        self.assertEqual(json.loads(tool["content"][0]["text"]), [])
 
     def test_initialize_and_list_tools(self):
         init = self.rpc("initialize", {"protocolVersion": "2025-06-18"})["result"]
